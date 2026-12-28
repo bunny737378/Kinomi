@@ -53,71 +53,116 @@ function extractDirectM3u8(text) {
   return m ? m[0] : "";
 }
 
-function buildVixcloudPlaylistUrl(embedHtml, embedUrl) {
-  var direct = extractDirectM3u8(embedHtml);
-  if (direct) return direct;
-
-  var sm = String(embedHtml || "").match(/window\.streams\s*=\s*(\[[^\]]*\]);/);
-  if (!sm) return "";
-
-  var streams = null;
+function parseWindowStreams(html) {
+  var m = String(html || "").match(/window\.streams\s*=\s*(\[[^\]]*\]);/);
+  if (!m) return [];
   try {
-    streams = JSON.parse(sm[1]);
+    var arr = JSON.parse(m[1]);
+    return Array.isArray(arr) ? arr : [];
   } catch (e) {
-    return "";
+    return [];
   }
+}
 
-  var active = null;
-  if (Array.isArray(streams)) {
-    for (var i = 0; i < streams.length; i++) {
-      if (streams[i] && streams[i].active) { active = streams[i]; break; }
-    }
-    if (!active && streams[0]) active = streams[0];
+function parseMasterParams(html) {
+  var result = {};
+  var pm = String(html || "").match(/window\.masterPlaylist\s*=\s*\{[\s\S]*?params\s*:\s*\{([\s\S]*?)\}/);
+  if (!pm) return result;
+  var re = /['"]?([A-Za-z_$][\w$]*)['"]?\s*:\s*(['"])(.*?)\2/g;
+  var mm;
+  while ((mm = re.exec(pm[1])) !== null) {
+    if (mm[3]) result[mm[1]] = mm[3];
   }
-  if (!active || !active.url) return "";
+  return result;
+}
 
-  var idx = String(embedHtml).indexOf("window.masterPlaylist");
-  if (idx === -1) return "";
-  var win = String(embedHtml).slice(idx, idx + 500);
-
-  var tokenM = win.match(/'token':\s*'([^']+)'/);
-  var expM = win.match(/'expires':\s*'([^']+)'/);
-  if (!tokenM || !expM) return "";
-
-  var baseUrl = String(active.url);
-  var url = baseUrl + (baseUrl.indexOf("?") >= 0 ? "&" : "?") + "token=" + encodeURIComponent(tokenM[1]) + "&expires=" + encodeURIComponent(expM[1]);
-
-  var asnM = win.match(/'asn':\s*'([^']*)'/);
-  if (asnM && asnM[1]) url += "&asn=" + encodeURIComponent(asnM[1]);
-
+function appendMasterParams(baseUrl, params, embedUrl) {
+  var url = String(baseUrl || "");
+  for (var k in params) {
+    if (params[k]) url += (url.indexOf("?") >= 0 ? "&" : "?") + encodeURIComponent(k) + "=" + encodeURIComponent(params[k]);
+  }
   var fhdM = String(embedUrl || "").match(/[?&]canPlayFHD=([^&]*)/);
-  if (fhdM && fhdM[1] !== "" && fhdM[1] !== "0") url += "&h=1";
-
+  if (fhdM && fhdM[1] !== "" && fhdM[1] !== "0") {
+    url += (url.indexOf("?") >= 0 ? "&" : "?") + "h=1";
+  }
   return url;
 }
 
-function resolveVixcloudEmbed(embedUrl) {
+function extractDownloadUrl(html) {
+  var m = String(html || "").match(/window\.downloadUrl\s*=\s*['"`]([^'"`]+)['"`]/);
+  if (!m || !m[1]) return "";
+  return String(m[1]).replace(/\\u0026/g, "&").replace(/&amp;/g, "&").replace(/\\\//g, "/");
+}
+
+function resolveVixcloudEmbed(embedUrl, isDub) {
+  var out = [];
   var embedResp = httpGetText(embedUrl, {
     "User-Agent": USER_AGENT,
     "Referer": AU_BASE + "/"
   });
-  if (embedResp.status < 200 || embedResp.status >= 300 || !embedResp.body) return null;
+  if (embedResp.status < 200 || embedResp.status >= 300 || !embedResp.body) return out;
 
-  var master = buildVixcloudPlaylistUrl(embedResp.body, embedUrl);
-  if (!master) return null;
+  var html = embedResp.body;
+  var tag = isDub ? "ITA" : "SUB-ITA";
+  var audioLabel = isDub ? "Italian Dub" : "Japanese (Italian Subtitles)";
 
-  var originM = master.match(/^(https?:\/\/[^\/]+)/i);
-  var hdrs = {
-    "User-Agent": USER_AGENT,
-    "Referer": embedUrl
-  };
-  if (originM) hdrs["Origin"] = originM[1];
+  var streams = parseWindowStreams(html);
+  if (streams.length > 0) {
+    var params = parseMasterParams(html);
+    var serverCount = streams.length > 2 ? 2 : streams.length;
+    for (var i = 0; i < serverCount; i++) {
+      var entry = streams[i];
+      if (!entry || !entry.url) continue;
+      var playUrl = appendMasterParams(String(entry.url), params, embedUrl);
+      var originM = playUrl.match(/^(https?:\/\/[^\/]+)/i);
+      var hdrs = { "User-Agent": USER_AGENT, "Referer": embedUrl };
+      if (originM) hdrs["Origin"] = originM[1];
+      var srvName = entry.name ? String(entry.name) : ("Server" + (i + 1));
+      out.push({
+        nm: srvName + " [" + tag + "]",
+        type: "hls",
+        url: playUrl,
+        headers: hdrs,
+        qualities: parseQualities(playUrl, hdrs),
+        audios: [audioLabel],
+        audioTag: tag,
+        subtitles: { embedded: [], external: [] }
+      });
+    }
+  } else {
+    var direct = extractDirectM3u8(html);
+    if (direct) {
+      var dOriginM = direct.match(/^(https?:\/\/[^\/]+)/i);
+      var dHdrs = { "User-Agent": USER_AGENT, "Referer": embedUrl };
+      if (dOriginM) dHdrs["Origin"] = dOriginM[1];
+      out.push({
+        nm: "VixCloud [" + tag + "]",
+        type: "hls",
+        url: direct,
+        headers: dHdrs,
+        qualities: parseQualities(direct, dHdrs),
+        audios: [audioLabel],
+        audioTag: tag,
+        subtitles: { embedded: [], external: [] }
+      });
+    }
+  }
 
-  return {
-    url: master,
-    headers: hdrs,
-    qualities: parseQualities(master, hdrs)
-  };
+  var downloadUrl = extractDownloadUrl(html);
+  if (downloadUrl) {
+    out.push({
+      nm: "Download [" + tag + "]",
+      type: "mp4",
+      url: downloadUrl,
+      headers: { "User-Agent": USER_AGENT, "Referer": AU_BASE + "/", "Origin": AU_BASE },
+      qualities: ["1080p"],
+      audios: [audioLabel],
+      audioTag: tag,
+      subtitles: { embedded: [], external: [] }
+    });
+  }
+
+  return out;
 }
 
 function handleStreamServers(req) {
@@ -170,20 +215,11 @@ function handleStreamResolve(req) {
   }
   if (!desc || !desc.embed || desc.kind !== "vixcloud") return [];
 
-  var resolved = resolveVixcloudEmbed(String(desc.embed));
-  if (!resolved || !resolved.url) return [];
-
   var isDub = String(desc.lang || "").toLowerCase() === "ita";
+  var streams = resolveVixcloudEmbed(String(desc.embed), isDub);
   var out = [];
-  emitLive(out, {
-    nm: isDub ? "VixCloud [ITA]" : "VixCloud [SUB-ITA]",
-    type: "hls",
-    url: resolved.url,
-    headers: resolved.headers,
-    qualities: resolved.qualities,
-    audios: [isDub ? "Italian Dub" : "Japanese (Italian Subtitles)"],
-    audioTag: isDub ? "ITA" : "SUB-ITA",
-    subtitles: { embedded: [], external: [] }
+  streams.forEach(function(s) {
+    if (s && s.url) emitLive(out, s);
   });
   return out;
 }
