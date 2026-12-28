@@ -1,0 +1,5 @@
+-keep class wot.kairo.provider.** { *; }
+-keepclassmembers class wot.kairo.provider.engine.JsNetworkBridge { public *; }
+-keepclassmembers class wot.kairo.provider.engine.JsCryptoBridge { public *; }
+-keep class org.mozilla.javascript.** { *; }
+-dontwarn org.mozilla.javascript.**

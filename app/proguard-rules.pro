@@ -1,0 +1,4 @@
+-dontwarn org.mozilla.javascript.**
+-dontwarn org.codehaus.mojo.**
+-dontwarn javax.annotation.**
+-keepattributes *Annotation*,Signature,InnerClasses,EnclosingMethod

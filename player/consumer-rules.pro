@@ -1,0 +1,2 @@
+-keep class wot.kairo.player.** { *; }
+-keep class androidx.media3.** { *; }
