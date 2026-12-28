@@ -1,7 +1,7 @@
 {
   "id": "animeunity",
   "name": "AnimeUnity",
-  "version": 2,
+  "version": 3,
   "language": "it",
   "tvTypes": ["Anime", "AnimeMovie"],
   "icon": "animeunity.png",
