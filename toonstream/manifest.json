@@ -1,7 +1,7 @@
 {
   "id": "toonstream",
   "name": "ToonStream",
-  "version": 1,
+  "version": 2,
   "language": "en",
   "tvTypes": ["Anime", "AnimeMovie", "Cartoon", "TvSeries", "Movie"],
   "icon": "toonstream.png",

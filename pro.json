@@ -3,9 +3,9 @@
     "id": "anidap",
     "internalName": "anidap",
     "name": "AniDap",
-    "version": 3,
+    "version": 4,
     "language": "en",
-    "description": "Fast multi-server anime streaming provider (SUB/DUB/Vidcloud) with real-time server loading.",
+    "description": "Fast multi-server anime streaming (SUB/DUB/Vidcloud) with true parallel server loading.",
     "tvTypes": [
       "Anime",
       "AnimeMovie"
@@ -19,9 +19,9 @@
     "id": "aniyan",
     "internalName": "aniyan",
     "name": "Aniyan",
-    "version": 1,
+    "version": 2,
     "language": "en",
-    "description": "Clean anime catalog with SUB & DUB MegaPlay streams and real-time server discovery.",
+    "description": "Clean anime catalog with parallel SUB & DUB MegaPlay stream loading.",
     "tvTypes": [
       "Anime",
       "AnimeMovie"
@@ -35,9 +35,9 @@
     "id": "toonstream",
     "internalName": "toonstream",
     "name": "ToonStream",
-    "version": 1,
+    "version": 2,
     "language": "en",
-    "description": "Hindi, English, Tamil, Telugu anime & cartoons (Ruby, Vidara, Play, Moly) with real-time server loading.",
+    "description": "Hindi, English, Tamil & Telugu anime & cartoons (Ruby, Vidara, Play, Moly & more) with parallel loading.",
     "tvTypes": [
       "Anime",
       "AnimeMovie",
@@ -49,5 +49,23 @@
     "iconUrl": "https://raw.githubusercontent.com/bunny737378/Kinomi/provider/toonstream/toonstream.png",
     "manifest": "https://raw.githubusercontent.com/bunny737378/Kinomi/provider/toonstream/manifest.json",
     "url": "https://raw.githubusercontent.com/bunny737378/Kinomi/provider/toonstream/manifest.json"
+  },
+  {
+    "id": "tmdb",
+    "internalName": "tmdb",
+    "name": "TMDB",
+    "version": 1,
+    "language": "en",
+    "description": "Keyless movies & TV catalog with parallel multi-server HLS streaming (Lyra, VidShared, TodayFiles, Nova, Play4u, XPass).",
+    "tvTypes": [
+      "Movie",
+      "TvSeries",
+      "Anime",
+      "AnimeMovie"
+    ],
+    "icon": "tmdb.png",
+    "iconUrl": "https://raw.githubusercontent.com/bunny737378/Kinomi/provider/tmdb/tmdb.png",
+    "manifest": "https://raw.githubusercontent.com/bunny737378/Kinomi/provider/tmdb/manifest.json",
+    "url": "https://raw.githubusercontent.com/bunny737378/Kinomi/provider/tmdb/manifest.json"
   }
 ]

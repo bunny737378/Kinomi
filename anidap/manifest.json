@@ -1,19 +1,10 @@
 {
   "id": "anidap",
   "name": "AniDap",
-  "version": 3,
+  "version": 4,
   "language": "en",
-  "tvTypes": [
-    "Anime",
-    "AnimeMovie"
-  ],
+  "tvTypes": ["Anime", "AnimeMovie"],
   "icon": "anidap.png",
   "catalog": "catalog.json",
-  "scripts": [
-    "config.js",
-    "discovery.js",
-    "meta.js",
-    "seasons.js",
-    "streams.js"
-  ]
+  "scripts": ["config.js", "discovery.js", "meta.js", "seasons.js", "streams.js"]
 }

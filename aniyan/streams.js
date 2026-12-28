@@ -42,11 +42,9 @@ function resolveMegaPlayEmbed(embedUrl, audioType) {
     "Referer": ANIYAN_BASE + "/"
   });
   if (!pageHtml) return null;
-
   var dm = pageHtml.match(/data-id="([^"]+)"/);
   if (!dm || !dm[1]) return null;
   var dataId = dm[1];
-
   var srcUrl = origin + "/stream/getSources?id=" + encodeURIComponent(dataId) + "&platform=OTHER&st=other";
   var payload = httpGetJson(srcUrl, {
     "User-Agent": USER_AGENT,
@@ -55,7 +53,6 @@ function resolveMegaPlayEmbed(embedUrl, audioType) {
     "Accept": "application/json, text/plain, */*"
   });
   if (!payload) return null;
-
   var rawFile = "";
   if (payload.sources && payload.sources.file) {
     rawFile = String(payload.sources.file);
@@ -71,7 +68,6 @@ function resolveMegaPlayEmbed(embedUrl, audioType) {
     }
   }
   if (!rawFile) return null;
-
   var tracks = [];
   if (Array.isArray(payload.tracks)) {
     payload.tracks.forEach(function(tr) {
@@ -85,7 +81,6 @@ function resolveMegaPlayEmbed(embedUrl, audioType) {
       });
     });
   }
-
   return {
     url: buildSignedCdnUrl(rawFile, audioType),
     baseKey: rawFile.split("?")[0],
@@ -98,17 +93,15 @@ function resolveMegaPlayEmbed(embedUrl, audioType) {
   };
 }
 
-function handleStreams(req) {
+function handleStreamServers(req) {
   var rawId = String(req.id || "").trim();
   if (!rawId) return [];
-
   var parts = rawId.split("::");
   var slug = parts[0] || "";
   var chapterId = parts[1] || "";
   var sId = parts[2] || "";
   var malId = parts[3] || "";
   var epNum = parts[4] || "1";
-
   var serverMap = {};
   if (chapterId) {
     var srvResp = httpGetJson(ANIYAN_BASE + "/data/servers?chapter=" + encodeURIComponent(chapterId), {
@@ -120,56 +113,75 @@ function handleStreams(req) {
       serverMap = srvResp.servers;
     }
   }
-
-  if (Object.keys(serverMap).length === 0 && (sId || malId)) {
-    var baseSub = sId
-      ? ("https://megaplay.buzz/stream/s-2/" + encodeURIComponent(sId) + "/sub")
-      : ("https://megaplay.buzz/stream/mal/" + encodeURIComponent(malId) + "/" + encodeURIComponent(epNum) + "/sub");
-    var baseDub = sId
-      ? ("https://megaplay.buzz/stream/s-2/" + encodeURIComponent(sId) + "/dub")
-      : ("https://megaplay.buzz/stream/mal/" + encodeURIComponent(malId) + "/" + encodeURIComponent(epNum) + "/dub");
+  if (Object.keys(serverMap).length === 0 && malId) {
+    var baseSub = "https://megaplay.buzz/stream/mal/" + encodeURIComponent(malId) + "/" + encodeURIComponent(epNum) + "/sub";
+    var baseDub = "https://megaplay.buzz/stream/mal/" + encodeURIComponent(malId) + "/" + encodeURIComponent(epNum) + "/dub";
     serverMap = {
       sub: [{ name: "Vidstream-2", link: baseSub }],
       dub: [{ name: "Vidstream-2", link: baseDub }]
     };
   }
-
-  var out = [];
-  var seen = {};
+  var descriptors = [];
+  var seenLinks = {};
   var buckets = ["sub", "dub", "hsub", "raw"];
   Object.keys(serverMap).forEach(function(k) {
     if (buckets.indexOf(k) === -1) buckets.push(k);
   });
-
   buckets.forEach(function(typ) {
     var list = serverMap[typ];
     if (!Array.isArray(list)) return;
-    var audioLabel = typ === "dub" ? "English Dub" : (typ === "raw" ? "Japanese Raw" : "Japanese Sub");
     list.forEach(function(srv) {
       if (!srv || !srv.link) return;
       var link = String(srv.link).trim();
-      var srvName = String(srv.name || "Server").trim();
-      var resolved = resolveMegaPlayEmbed(link, typ);
-      if (!resolved || !resolved.url) return;
-      var dedupKey = resolved.baseKey + "::" + typ;
-      if (seen[dedupKey]) return;
-      seen[dedupKey] = true;
-
-      emitLive(out, {
-        nm: "Aniyan " + srvName + " [" + typ.toUpperCase() + "]",
-        type: "hls",
-        url: resolved.url,
-        headers: resolved.headers,
-        qualities: ["Auto"],
-        audios: [audioLabel],
-        audioTag: typ.toUpperCase(),
-        subtitles: {
-          embedded: [],
-          external: resolved.tracks || []
-        }
+      var key = link + "::" + typ;
+      if (seenLinks[key]) return;
+      seenLinks[key] = true;
+      descriptors.push({
+        name: String(srv.name || "Server").trim(),
+        link: link,
+        typ: typ
       });
     });
   });
+  return descriptors;
+}
 
+function handleStreamResolve(req) {
+  var desc = null;
+  try {
+    desc = typeof req.server === "string" ? JSON.parse(req.server) : req.server;
+  } catch (e) { return []; }
+  if (!desc || !desc.link) return [];
+  var typ = String(desc.typ || "sub");
+  var srvName = String(desc.name || "Server").trim();
+  var audioLabel = typ === "dub" ? "English Dub" : (typ === "raw" ? "Japanese Raw" : "Japanese Sub");
+  var resolved = resolveMegaPlayEmbed(String(desc.link).trim(), typ);
+  if (!resolved || !resolved.url) return [];
+  var out = [];
+  emitLive(out, {
+    nm: srvName + " [" + typ.toUpperCase() + "]",
+    type: "hls",
+    url: resolved.url,
+    headers: resolved.headers,
+    qualities: ["Auto"],
+    audios: [audioLabel],
+    audioTag: typ.toUpperCase(),
+    subtitles: {
+      embedded: [],
+      external: resolved.tracks || []
+    }
+  });
+  return out;
+}
+
+function handleStreams(req) {
+  var list = handleStreamServers(req);
+  var out = [];
+  list.forEach(function(desc) {
+    var res = handleStreamResolve({ server: desc });
+    if (Array.isArray(res)) {
+      res.forEach(function(s) { out.push(s); });
+    }
+  });
   return out;
 }

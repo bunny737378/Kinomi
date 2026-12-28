@@ -89,13 +89,21 @@ function parseRequestId(rawId) {
   };
 }
 
-function handleStreams(req) {
+function emitLive(out, obj) {
+  out.push(obj);
+  try {
+    if (typeof StreamEmitter !== "undefined" && StreamEmitter && typeof StreamEmitter.emit === "function") {
+      StreamEmitter.emit(JSON.stringify(obj));
+    }
+  } catch (e) {}
+}
+
+function handleStreamServers(req) {
   var parsed = parseRequestId(req.id || "");
   var slug = parsed.slug;
   var epNum = parsed.epNum;
   var anilistId = parsed.anilistId;
   if (!slug) return [];
-
   if (!anilistId) {
     try {
       var gql = gqlPost("query ($id: String!) { anime(id: $id) { anilistId } }", { id: slug });
@@ -103,12 +111,7 @@ function handleStreams(req) {
     } catch (e) {}
   }
 
-  var streamHeaders = {
-    "Origin": ANIEMBED_ORIGIN,
-    "Referer": ANIEMBED_REFERER,
-    "User-Agent": USER_AGENT
-  };
-
+  var descriptors = [];
   var categories = {};
   try {
     var srvUrl = CHAD_API + "/servers?id=" + encodeURIComponent(slug) + "&epNum=" + encodeURIComponent(epNum);
@@ -151,120 +154,144 @@ function handleStreams(req) {
     } catch (e) {}
   }
 
-  var out = [];
-  var anmxCache = null;
-  function emitStreamLive(obj) {
-    out.push(obj);
-    try {
-      if (typeof StreamEmitter !== "undefined" && StreamEmitter && typeof StreamEmitter.emit === "function") {
-        StreamEmitter.emit(JSON.stringify(obj));
-      }
-    } catch (e) {}
-  }
-
   Object.keys(categories).forEach(function(typ) {
     var list = categories[typ] || [];
     list.forEach(function(prov) {
       var pid = String(prov.id || "");
       if (!pid) return;
-      var tip = prov.tip ? (" (" + String(prov.tip).split(",")[0].trim() + ")") : "";
-      var audioName = typ === "dub" ? "English Dub" : (typ === "h-sub" ? "Hard Sub" : (typ === "raw" ? "Japanese Raw" : "Japanese Sub"));
-
-      if (pid.toLowerCase() === "anmx" && typeof prov.episodeId === "number") {
-        try {
-          if (!anmxCache && typeof CryptoBridge !== "undefined" && CryptoBridge.resolveAnmx) {
-            anmxCache = JSON.parse(CryptoBridge.resolveAnmx(prov.episodeId) || "[]");
-          }
-          var entry = Array.isArray(anmxCache) && anmxCache.length > 0 ? anmxCache[0] : null;
-          if (!entry) return;
-          var rawSrc = Array.isArray(entry.source) ? entry.source : (entry.source ? [entry.source] : []);
-          var matched = rawSrc.map(function(s) {
-            return typeof s === "string" ? { src: s, label: "auto", type: "hls" } : s;
-          }).filter(function(s) { return s && s.src; });
-          var hasLangTags = matched.some(function(s) {
-            var lbl = String(s.label || "").toLowerCase();
-            return lbl === "sub" || lbl === "dub" || lbl === "both";
-          });
-          var filtered = matched.filter(function(s) {
-            var lbl = String(s.label || "").toLowerCase();
-            return !lbl || (lbl !== "sub" && lbl !== "dub" && lbl !== "both") || lbl === typ || lbl === "both";
-          });
-          if (hasLangTags && filtered.length === 0) filtered = matched;
-
-          var extSubs = [];
-          (entry.tracks || []).forEach(function(tr) {
-            if (isThumbnailTrack(tr)) return;
-            var u = String(tr.vtt_url || tr.url || "").trim();
-            if (u) extSubs.push({ label: String(tr.label || "English").trim(), lang: String(tr.lang || tr.language || "en").trim(), url: u });
-          });
-
-          filtered.forEach(function(s) {
-            var st = inferStreamType(s.src, s.type);
-            var qs = parsePlaylistQualities(s.src, st, streamHeaders);
-            emitStreamLive({
-              nm: "AniDap ANMX [" + typ.toUpperCase() + "]" + tip,
-              type: st,
-              url: s.src,
-              headers: streamHeaders,
-              qualities: qs.length > 0 ? qs : ["Auto"],
-              audios: [audioName],
-              audioTag: typ.toUpperCase(),
-              subtitles: { embedded: [], external: extSubs }
-            });
-          });
-        } catch (e) {}
-        return;
-      }
-
-      var qsParams = "id=" + encodeURIComponent(slug) + "&epNum=" + encodeURIComponent(epNum) + "&type=" + encodeURIComponent(typ) + "&providerId=" + encodeURIComponent(pid);
-      var payload = null;
-      var hosts = [SOURCES_API, CHAD_API];
-      for (var hi = 0; hi < hosts.length; hi++) {
-        try {
-          var sResp = JSON.parse(Network.get(hosts[hi] + "/sources?" + qsParams, JSON.stringify(EMBED_HEADERS)) || "{}");
-          if (sResp.status === 200 && sResp.body) {
-            payload = JSON.parse(sResp.body);
-            break;
-          }
-          if (sResp.status && sResp.status < 500) break;
-        } catch (e) {}
-      }
-      if (!payload || !Array.isArray(payload.sources) || payload.sources.length === 0) return;
-
-      var tracks = [];
-      (payload.tracks || []).forEach(function(tr) {
-        if (isThumbnailTrack(tr)) return;
-        var resolvedSub = resolveTokenUrl(String(tr.url || "").trim(), pid, "asset");
-        if (resolvedSub) {
-          tracks.push({
-            label: String(tr.label || tr.lang || "Subtitles").trim(),
-            lang: String(tr.lang || "en").trim(),
-            url: resolvedSub
-          });
-        }
-      });
-
-      payload.sources.forEach(function(src) {
-        var rawUrl = String((src && src.url) || "").trim();
-        if (!rawUrl) return;
-        var resolvedUrl = resolveTokenUrl(rawUrl, pid, "master");
-        if (!resolvedUrl) return;
-        var st = inferStreamType(resolvedUrl, src.type);
-        var qs = parsePlaylistQualities(resolvedUrl, st, streamHeaders);
-        if (qs.length === 0 && src.quality) qs = [String(src.quality)];
-        emitStreamLive({
-          nm: "AniDap " + pid.toUpperCase() + " [" + typ.toUpperCase() + "]" + tip,
-          type: st,
-          url: resolvedUrl,
-          headers: streamHeaders,
-          qualities: qs.length > 0 ? qs : ["Auto"],
-          audios: [audioName],
-          audioTag: typ.toUpperCase(),
-          subtitles: { embedded: [], external: tracks }
-        });
+      descriptors.push({
+        slug: slug,
+        epNum: epNum,
+        typ: typ,
+        pid: pid,
+        tip: prov.tip ? String(prov.tip).split(",")[0].trim() : "",
+        episodeId: typeof prov.episodeId === "number" ? prov.episodeId : null
       });
     });
   });
+  return descriptors;
+}
 
+function handleStreamResolve(req) {
+  var desc = null;
+  try {
+    desc = typeof req.server === "string" ? JSON.parse(req.server) : req.server;
+  } catch (e) { return []; }
+  if (!desc || !desc.pid) return [];
+
+  var slug = String(desc.slug || "");
+  var epNum = String(desc.epNum || "1");
+  var typ = String(desc.typ || "sub");
+  var pid = String(desc.pid || "");
+  var tip = desc.tip ? (" (" + String(desc.tip).trim() + ")") : "";
+  var audioName = typ === "dub" ? "English Dub" : (typ === "h-sub" ? "Hard Sub" : (typ === "raw" ? "Japanese Raw" : "Japanese Sub"));
+  var streamHeaders = {
+    "Origin": ANIEMBED_ORIGIN,
+    "Referer": ANIEMBED_REFERER,
+    "User-Agent": USER_AGENT
+  };
+  var out = [];
+
+  if (pid.toLowerCase() === "anmx" && typeof desc.episodeId === "number") {
+    try {
+      if (typeof CryptoBridge !== "undefined" && CryptoBridge.resolveAnmx) {
+        var anmxArr = JSON.parse(CryptoBridge.resolveAnmx(desc.episodeId) || "[]");
+        var entry = Array.isArray(anmxArr) && anmxArr.length > 0 ? anmxArr[0] : null;
+        if (!entry) return out;
+        var rawSrc = Array.isArray(entry.source) ? entry.source : (entry.source ? [entry.source] : []);
+        var matched = rawSrc.map(function(s) {
+          return typeof s === "string" ? { src: s, label: "auto", type: "hls" } : s;
+        }).filter(function(s) { return s && s.src; });
+        var hasLangTags = matched.some(function(s) {
+          var lbl = String(s.label || "").toLowerCase();
+          return lbl === "sub" || lbl === "dub" || lbl === "both";
+        });
+        var filtered = matched.filter(function(s) {
+          var lbl = String(s.label || "").toLowerCase();
+          return !lbl || (lbl !== "sub" && lbl !== "dub" && lbl !== "both") || lbl === typ || lbl === "both";
+        });
+        if (hasLangTags && filtered.length === 0) filtered = matched;
+        var extSubs = [];
+        (entry.tracks || []).forEach(function(tr) {
+          if (isThumbnailTrack(tr)) return;
+          var u = String(tr.vtt_url || tr.url || "").trim();
+          if (u) extSubs.push({ label: String(tr.label || "English").trim(), lang: String(tr.lang || tr.language || "en").trim(), url: u });
+        });
+        filtered.forEach(function(s) {
+          var st = inferStreamType(s.src, s.type);
+          var qs = parsePlaylistQualities(s.src, st, streamHeaders);
+          emitLive(out, {
+            nm: "ANMX [" + typ.toUpperCase() + "]" + tip,
+            type: st,
+            url: s.src,
+            headers: streamHeaders,
+            qualities: qs.length > 0 ? qs : ["Auto"],
+            audios: [audioName],
+            audioTag: typ.toUpperCase(),
+            subtitles: { embedded: [], external: extSubs }
+          });
+        });
+      }
+    } catch (e) {}
+    return out;
+  }
+
+  var qsParams = "id=" + encodeURIComponent(slug) + "&epNum=" + encodeURIComponent(epNum) + "&type=" + encodeURIComponent(typ) + "&providerId=" + encodeURIComponent(pid);
+  var payload = null;
+  var hosts = [SOURCES_API, CHAD_API];
+  for (var hi = 0; hi < hosts.length; hi++) {
+    try {
+      var sResp = JSON.parse(Network.get(hosts[hi] + "/sources?" + qsParams, JSON.stringify(EMBED_HEADERS)) || "{}");
+      if (sResp.status === 200 && sResp.body) {
+        payload = JSON.parse(sResp.body);
+        break;
+      }
+      if (sResp.status && sResp.status < 500) break;
+    } catch (e) {}
+  }
+  if (!payload || !Array.isArray(payload.sources) || payload.sources.length === 0) return out;
+  var tracks = [];
+  (payload.tracks || []).forEach(function(tr) {
+    if (isThumbnailTrack(tr)) return;
+    var resolvedSub = resolveTokenUrl(String(tr.url || "").trim(), pid, "asset");
+    if (resolvedSub) {
+      tracks.push({
+        label: String(tr.label || tr.lang || "Subtitles").trim(),
+        lang: String(tr.lang || "en").trim(),
+        url: resolvedSub
+      });
+    }
+  });
+  payload.sources.forEach(function(src) {
+    var rawUrl = String((src && src.url) || "").trim();
+    if (!rawUrl) return;
+    var resolvedUrl = resolveTokenUrl(rawUrl, pid, "master");
+    if (!resolvedUrl) return;
+    var st = inferStreamType(resolvedUrl, src.type);
+    var qs = parsePlaylistQualities(resolvedUrl, st, streamHeaders);
+    if (qs.length === 0 && src.quality) qs = [String(src.quality)];
+    emitLive(out, {
+      nm: pid.toUpperCase() + " [" + typ.toUpperCase() + "]" + tip,
+      type: st,
+      url: resolvedUrl,
+      headers: streamHeaders,
+      qualities: qs.length > 0 ? qs : ["Auto"],
+      audios: [audioName],
+      audioTag: typ.toUpperCase(),
+      subtitles: { embedded: [], external: tracks }
+    });
+  });
+  return out;
+}
+
+function handleStreams(req) {
+  var list = handleStreamServers(req);
+  var out = [];
+  list.forEach(function(desc) {
+    var res = handleStreamResolve({ server: desc });
+    if (Array.isArray(res)) {
+      res.forEach(function(s) { out.push(s); });
+    }
+  });
   return out;
 }

@@ -82,6 +82,7 @@ function getApisList() {
     provider: "aniyan",
     apis: {
       qsearch: true,
+      parallelStreams: true,
       searchtext: [{}]
     }
   };
@@ -100,6 +101,8 @@ function handleRequest(reqJsonStr) {
     else if (type === "home") res = handleHome(req);
     else if (type === "meta") res = handleMeta(req);
     else if (type === "season_info" || type === "season_ep_info") res = handleSeasons(req);
+    else if (type === "stream_servers") res = handleStreamServers(req);
+    else if (type === "stream_resolve") res = handleStreamResolve(req);
     else if (type === "stream") res = handleStreams(req);
     else if (type === "qsearch" || type === "allsearch" || type === "msearch" || type === "tvsearch") res = handleSearch(req);
     else if (type === "apislist") res = getApisList();

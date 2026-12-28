@@ -1,0 +1,23 @@
+{
+  "Spotlight": [
+    { "i": "trending/all/day", "nm": "Trending Today", "horizontal": true }
+  ],
+  "Trending Movies": [
+    { "i": "trending/movie/week", "nm": "Trending Movies" }
+  ],
+  "Popular Movies": [
+    { "i": "movie/popular", "nm": "Popular Movies" }
+  ],
+  "Popular Series": [
+    { "i": "tv/popular", "nm": "Popular Series" }
+  ],
+  "Top Rated Movies": [
+    { "i": "movie/top_rated", "nm": "Top Rated Movies" }
+  ],
+  "Top Rated Series": [
+    { "i": "tv/top_rated", "nm": "Top Rated Series" }
+  ],
+  "Now Playing": [
+    { "i": "movie/now_playing", "nm": "Now Playing" }
+  ]
+}
