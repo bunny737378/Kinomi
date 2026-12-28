@@ -1,0 +1,26 @@
+{
+  "id": "ee3",
+  "name": "EE3",
+  "version": 1,
+  "language": "en",
+  "tvTypes": ["Movie"],
+  "icon": "ee3.png",
+  "catalog": "catalog.json",
+  "scripts": ["config.js", "discovery.js", "meta.js", "seasons.js", "streams.js"],
+  "settings": [
+    {
+      "key": "username",
+      "label": "Username",
+      "type": "text",
+      "hint": "Your ee3.me username",
+      "required": true
+    },
+    {
+      "key": "password",
+      "label": "Password",
+      "type": "password",
+      "hint": "Your ee3.me password",
+      "required": true
+    }
+  ]
+}

@@ -1,0 +1,20 @@
+{
+  "Spotlight": [
+    { "i": "hp:Trending", "nm": "Trending Now", "horizontal": true }
+  ],
+  "Recently Added": [
+    { "i": "hp:recently_added", "nm": "Recently Added" }
+  ],
+  "Popular": [
+    { "i": "hp:Popular", "nm": "Popular Movies" }
+  ],
+  "Top Rated": [
+    { "i": "hp:Top Rated", "nm": "Top Rated" }
+  ],
+  "Hidden Gems": [
+    { "i": "hp:Hidden Gems", "nm": "Hidden Gems" }
+  ],
+  "Quick Watches": [
+    { "i": "hp:Quick Watches", "nm": "Quick Watches" }
+  ]
+}

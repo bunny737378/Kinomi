@@ -51,17 +51,20 @@
     "url": "https://raw.githubusercontent.com/bunny737378/Kinomi/provider/toonstream/manifest.json"
   },
   {
-  "id": "animeunity",
-  "internalName": "animeunity",
-  "name": "AnimeUnity",
-  "version": 3,
-  "language": "it",
-  "description": "Italian SUB ITA & ITA-DUB anime catalog with parallel VixCloud ITA/JPN streams.",
-  "tvTypes": ["Anime", "AnimeMovie"],
-  "icon": "animeunity.png",
-  "iconUrl": "https://raw.githubusercontent.com/bunny737378/Kinomi/provider/animeunity/animeunity.png",
-  "manifest": "https://raw.githubusercontent.com/bunny737378/Kinomi/provider/animeunity/manifest.json",
-  "url": "https://raw.githubusercontent.com/bunny737378/Kinomi/provider/animeunity/manifest.json"
+    "id": "animeunity",
+    "internalName": "animeunity",
+    "name": "AnimeUnity",
+    "version": 3,
+    "language": "it",
+    "description": "Italian SUB ITA & ITA-DUB anime catalog with parallel VixCloud ITA/JPN streams.",
+    "tvTypes": [
+      "Anime",
+      "AnimeMovie"
+    ],
+    "icon": "animeunity.png",
+    "iconUrl": "https://raw.githubusercontent.com/bunny737378/Kinomi/provider/animeunity/animeunity.png",
+    "manifest": "https://raw.githubusercontent.com/bunny737378/Kinomi/provider/animeunity/manifest.json",
+    "url": "https://raw.githubusercontent.com/bunny737378/Kinomi/provider/animeunity/manifest.json"
   },
   {
     "id": "tmdb",
@@ -80,5 +83,20 @@
     "iconUrl": "https://raw.githubusercontent.com/bunny737378/Kinomi/provider/tmdb/tmdb.png",
     "manifest": "https://raw.githubusercontent.com/bunny737378/Kinomi/provider/tmdb/manifest.json",
     "url": "https://raw.githubusercontent.com/bunny737378/Kinomi/provider/tmdb/manifest.json"
+  },
+  {
+    "id": "ee3",
+    "internalName": "ee3",
+    "name": "EE3",
+    "version": 1,
+    "language": "en",
+    "description": "High-quality 1080p direct MP4 movie catalog with multi-language VTT subtitles. Sign in privately in provider settings.",
+    "tvTypes": [
+      "Movie"
+    ],
+    "icon": "ee3.png",
+    "iconUrl": "https://raw.githubusercontent.com/bunny737378/Kinomi/provider/ee3/ee3.png",
+    "manifest": "https://raw.githubusercontent.com/bunny737378/Kinomi/provider/ee3/manifest.json",
+    "url": "https://raw.githubusercontent.com/bunny737378/Kinomi/provider/ee3/manifest.json"
   }
 ]
