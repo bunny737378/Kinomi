@@ -231,6 +231,155 @@ object JsCryptoBridge {
         return b64UrlEncode(text.toByteArray(Charsets.UTF_8))
     }
 
+    @Keep
+    fun decryptAesGcm(b64UrlCipher: String?, keyHex: String?): String {
+        if (b64UrlCipher.isNullOrBlank() || keyHex.isNullOrBlank()) return ""
+        return runCatching {
+            val raw = b64UrlDecode(b64UrlCipher.trim())
+            if (raw.size <= 28) return ""
+            val iv = raw.copyOfRange(0, 12)
+            val ct = raw.copyOfRange(12, raw.size)
+            val keyBytes = hexToBytes(keyHex.trim())
+            val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+            cipher.init(Cipher.DECRYPT_MODE, SecretKeySpec(keyBytes, "AES"), GCMParameterSpec(128, iv))
+            String(cipher.doFinal(ct), Charsets.UTF_8)
+        }.onFailure {
+            Log.w(TAG, "decryptAesGcm failed: ${it.message}")
+        }.getOrDefault("")
+    }
+
+    @Keep
+    fun extractWasmCustomSectionHex(wasmB64: String?, sectionName: String?): String {
+        if (wasmB64.isNullOrBlank() || sectionName.isNullOrBlank()) return ""
+        return runCatching {
+            val wasm = Base64.decode(wasmB64, Base64.DEFAULT)
+            val sec = extractWasmCustomSection(wasm, sectionName) ?: return ""
+            bytesToHex(sec)
+        }.onFailure {
+            Log.w(TAG, "extractWasmCustomSectionHex failed: ${it.message}")
+        }.getOrDefault("")
+    }
+
+    @Keep
+    fun chacha20XorBase64(keyHex: String?, dataB64: String?, nonceOffset: Int, payloadOffset: Int, counter: Int): String {
+        if (keyHex.isNullOrBlank() || dataB64.isNullOrBlank()) return ""
+        return runCatching {
+            val key = hexToBytes(keyHex.trim())
+            val raw = Base64.decode(dataB64, Base64.DEFAULT)
+            if (key.size != 32 || nonceOffset < 0 || nonceOffset + 12 > raw.size || payloadOffset < 0 || payloadOffset >= raw.size) {
+                return ""
+            }
+            val nonce = raw.copyOfRange(nonceOffset, nonceOffset + 12)
+            val payload = raw.copyOfRange(payloadOffset, raw.size)
+            String(chacha20Xor(key, nonce, payload, counter), Charsets.UTF_8)
+        }.onFailure {
+            Log.w(TAG, "chacha20XorBase64 failed: ${it.message}")
+        }.getOrDefault("")
+    }
+
+    internal fun extractWasmCustomSection(wasm: ByteArray, targetName: String): ByteArray? {
+        if (wasm.size < 8 || wasm[0] != 0.toByte() || wasm[1] != 'a'.code.toByte() ||
+            wasm[2] != 's'.code.toByte() || wasm[3] != 'm'.code.toByte()
+        ) return null
+        var pos = 8
+        fun readUleb(): Int {
+            var res = 0
+            var shift = 0
+            while (pos < wasm.size) {
+                val b = wasm[pos++].toInt() and 0xFF
+                res = res or ((b and 0x7F) shl shift)
+                if ((b and 0x80) == 0) return res
+                shift += 7
+            }
+            throw IllegalStateException("Truncated LEB128")
+        }
+        while (pos < wasm.size) {
+            val secId = wasm[pos++].toInt() and 0xFF
+            val secLen = readUleb()
+            val end = pos + secLen
+            if (end > wasm.size || secLen < 0) return null
+            if (secId == 0) {
+                val nameLen = readUleb()
+                if (pos + nameLen > end) return null
+                val name = String(wasm, pos, nameLen, Charsets.UTF_8)
+                pos += nameLen
+                if (name == targetName) {
+                    return wasm.copyOfRange(pos, end)
+                }
+            }
+            pos = end
+        }
+        return null
+    }
+
+    internal fun chacha20Xor(key: ByteArray, nonce: ByteArray, data: ByteArray, initialCounter: Int = 1): ByteArray {
+        val out = ByteArray(data.size)
+        val constants = intArrayOf(0x61707865, 0x3320646e, 0x79622d32, 0x6b206574)
+        fun readLeInt(b: ByteArray, o: Int): Int =
+            (b[o].toInt() and 0xFF) or
+                ((b[o + 1].toInt() and 0xFF) shl 8) or
+                ((b[o + 2].toInt() and 0xFF) shl 16) or
+                ((b[o + 3].toInt() and 0xFF) shl 24)
+        fun rotl(v: Int, c: Int): Int = (v shl c) or (v ushr (32 - c))
+        fun qr(x: IntArray, a: Int, b: Int, c: Int, d: Int) {
+            x[a] += x[b]; x[d] = rotl(x[d] xor x[a], 16)
+            x[c] += x[d]; x[b] = rotl(x[b] xor x[c], 12)
+            x[a] += x[b]; x[d] = rotl(x[d] xor x[a], 8)
+            x[c] += x[d]; x[b] = rotl(x[b] xor x[c], 7)
+        }
+        val state = IntArray(16)
+        val work = IntArray(16)
+        val ks = ByteArray(64)
+        for (i in 0 until 4) state[i] = constants[i]
+        for (i in 0 until 8) state[4 + i] = readLeInt(key, i * 4)
+        for (i in 0 until 3) state[13 + i] = readLeInt(nonce, i * 4)
+        var counter = initialCounter
+        var off = 0
+        while (off < data.size) {
+            state[12] = counter
+            state.copyInto(work)
+            repeat(10) {
+                qr(work, 0, 4, 8, 12); qr(work, 1, 5, 9, 13); qr(work, 2, 6, 10, 14); qr(work, 3, 7, 11, 15)
+                qr(work, 0, 5, 10, 15); qr(work, 1, 6, 11, 12); qr(work, 2, 7, 8, 13); qr(work, 3, 4, 9, 14)
+            }
+            for (i in 0 until 16) {
+                val v = work[i] + state[i]
+                ks[i * 4] = (v and 0xFF).toByte()
+                ks[i * 4 + 1] = ((v ushr 8) and 0xFF).toByte()
+                ks[i * 4 + 2] = ((v ushr 16) and 0xFF).toByte()
+                ks[i * 4 + 3] = ((v ushr 24) and 0xFF).toByte()
+            }
+            val n = minOf(64, data.size - off)
+            for (i in 0 until n) {
+                out[off + i] = (data[off + i].toInt() xor ks[i].toInt()).toByte()
+            }
+            off += 64
+            counter++
+        }
+        return out
+    }
+
+    internal fun hexToBytes(hex: String): ByteArray {
+        val clean = hex.trim()
+        val len = clean.length / 2
+        val out = ByteArray(len)
+        for (i in 0 until len) {
+            out[i] = clean.substring(i * 2, i * 2 + 2).toInt(16).toByte()
+        }
+        return out
+    }
+
+    internal fun bytesToHex(bytes: ByteArray): String {
+        val chars = "0123456789abcdef"
+        val sb = StringBuilder(bytes.size * 2)
+        for (b in bytes) {
+            val v = b.toInt() and 0xFF
+            sb.append(chars[v ushr 4])
+            sb.append(chars[v and 0x0F])
+        }
+        return sb.toString()
+    }
+
     internal fun b64UrlEncode(bytes: ByteArray): String {
         return Base64.encodeToString(bytes, Base64.NO_WRAP or Base64.URL_SAFE or Base64.NO_PADDING)
     }

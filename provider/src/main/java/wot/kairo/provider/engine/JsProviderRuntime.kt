@@ -1,5 +1,6 @@
 package wot.kairo.provider.engine
 
+import android.util.Base64
 import android.util.Log
 import androidx.annotation.Keep
 import org.json.JSONObject
@@ -47,6 +48,27 @@ class JsNetworkBridge {
                 put("status", 0)
                 put("body", "")
                 put("error", err.message ?: "Network GET error")
+            }.toString()
+        }
+    }
+
+    @Keep
+    fun getBinaryBase64(url: String): String = getBinaryBase64(url, null)
+
+    @Keep
+    fun getBinaryBase64(url: String, headersJson: String?): String {
+        return runCatching {
+            val hdrs = parseHeaders(headersJson)
+            val (status, bytes) = KinomiHttp.getBytes(url, hdrs, timeoutSec = 20L)
+            JSONObject().apply {
+                put("status", status)
+                put("bodyBase64", Base64.encodeToString(bytes, Base64.NO_WRAP))
+            }.toString()
+        }.getOrElse { err ->
+            JSONObject().apply {
+                put("status", 0)
+                put("bodyBase64", "")
+                put("error", err.message ?: "Network GET bytes error")
             }.toString()
         }
     }
@@ -100,13 +122,14 @@ class JsProviderRuntime(
     private val catalogJson: String,
     private val scripts: List<Pair<String, String>>,
     private val networkBridge: Any = JsNetworkBridge(),
-    private val cryptoBridge: Any = JsCryptoBridge
+    private val cryptoBridge: Any = JsCryptoBridge,
+    private val skipInitProbe: Boolean = false
 ) {
     private val scope: ScriptableObject
     private val handleRequestFn: Function
-
     val hasQuickSearch: Boolean
     val hasMainPage: Boolean
+    val hasParallelStreams: Boolean
 
     init {
         val cx = Context.enter()
@@ -116,29 +139,46 @@ class JsProviderRuntime(
             val globalScope = cx.initStandardObjects()
             ScriptableObject.putProperty(globalScope, "Network", Context.javaToJS(networkBridge, globalScope))
             ScriptableObject.putProperty(globalScope, "CryptoBridge", Context.javaToJS(cryptoBridge, globalScope))
-
             val safeCatalog = if (catalogJson.trim().startsWith("{")) catalogJson.trim() else "{}"
             cx.evaluateString(globalScope, "var CATALOG_DATA = $safeCatalog;", "catalog.json", 1, null)
-
             for ((scriptName, scriptCode) in scripts) {
                 cx.evaluateString(globalScope, scriptCode, scriptName, 1, null)
             }
-
             val fn = globalScope.get("handleRequest", globalScope) as? Function
                 ?: throw IllegalStateException("Provider '$providerId' does not define handleRequest()")
-
             scope = globalScope
             handleRequestFn = fn
         } finally {
             Context.exit()
         }
-
-        val apisInfo = runCatching { JSONObject(callRequest("apislist")) }.getOrNull()
-        val apisObj = apisInfo?.optJSONObject("apis")
-        hasQuickSearch = apisObj?.optBoolean("qsearch", false) == true
+        if (skipInitProbe) {
+            hasQuickSearch = false
+            hasParallelStreams = false
+        } else {
+            val apisInfo = runCatching { JSONObject(callRequest("apislist")) }.getOrNull()
+            val apisObj = apisInfo?.optJSONObject("apis")
+            hasQuickSearch = apisObj?.optBoolean("qsearch", false) == true
+            hasParallelStreams = apisObj?.optBoolean("parallelStreams", false) == true
+        }
         val catObj = runCatching { JSONObject(catalogJson) }.getOrNull()
         hasMainPage = (catObj?.length() ?: 0) > 0
     }
+
+    /** Creates an isolated worker runtime sharing immutable scripts & bridges for true parallel execution. */
+    fun createWorkerRuntime(): JsProviderRuntime = JsProviderRuntime(
+        providerId = providerId,
+        displayName = displayName,
+        version = version,
+        language = language,
+        iconUrl = iconUrl,
+        description = description,
+        tvTypes = tvTypes,
+        catalogJson = catalogJson,
+        scripts = scripts,
+        networkBridge = networkBridge,
+        cryptoBridge = cryptoBridge,
+        skipInitProbe = true
+    )
 
     fun callRequest(requestType: String, params: Map<String, Any?> = emptyMap()): String {
         return callRequestWithEmitter(requestType, params, null)

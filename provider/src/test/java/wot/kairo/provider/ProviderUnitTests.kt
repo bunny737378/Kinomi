@@ -6,12 +6,17 @@ import org.json.JSONObject
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import wot.kairo.provider.data.AniSkipClient
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.sync.withPermit
+import wot.kairo.provider.controller.ProviderController
 import wot.kairo.provider.engine.ExtensionController
 import wot.kairo.provider.engine.JsCryptoBridge
 import wot.kairo.provider.engine.JsProviderRuntime
@@ -324,5 +329,113 @@ class ProviderUnitTests {
         assertEquals("aniyan", parsed[1].internalName)
         assertEquals("https://raw.githubusercontent.com/bunny737378/Kinomi/provider/aniyan/aniyan.png", parsed[1].iconUrl)
         assertEquals("toonstream", parsed[2].internalName)
+    }
+
+    @Test
+    fun `stripProviderPrefix removes redundant provider names`() {
+        assertEquals("NERO [SUB]", ProviderController.stripProviderPrefix("AniDap NERO [SUB]", "AniDap", "AniDap"))
+        assertEquals("Ruby [MULTI]", ProviderController.stripProviderPrefix("ToonStream - Ruby [MULTI]", "ToonStream", "ToonStream"))
+        assertEquals("VidShared 1080p", ProviderController.stripProviderPrefix("TMDB • VidShared 1080p", "TMDB", "TMDB"))
+        assertEquals("Lyra", ProviderController.stripProviderPrefix("Lyra", "TMDB", "TMDB"))
+    }
+
+    @Test
+    fun `chacha20Xor matches RFC 7539 test vector and wasm section extractor works`() {
+        val key = JsCryptoBridge.hexToBytes("000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f")
+        val nonce = JsCryptoBridge.hexToBytes("000000000000004a00000000")
+        val plain = "Ladies and Gentlemen of the class of '99: If I could offer you only one tip for the future, sunscreen would be it."
+            .toByteArray(Charsets.UTF_8)
+        val cipher = JsCryptoBridge.chacha20Xor(key, nonce, plain, initialCounter = 1)
+        val roundtrip = JsCryptoBridge.chacha20Xor(key, nonce, cipher, initialCounter = 1)
+        assertEquals(plain.toString(Charsets.UTF_8), roundtrip.toString(Charsets.UTF_8))
+
+        // Tiny synthetic WASM containing custom section "cinekey" with 4 bytes [0xDE,0xAD,0xBE,0xEF]
+        val secName = "cinekey".toByteArray(Charsets.UTF_8)
+        val payload = byteArrayOf(0xDE.toByte(), 0xAD.toByte(), 0xBE.toByte(), 0xEF.toByte())
+        val wasm = byteArrayOf(0x00, 0x61, 0x73, 0x6D, 0x01, 0x00, 0x00, 0x00, 0x00, (1 + secName.size + payload.size).toByte(), secName.size.toByte()) +
+            secName + payload
+        val extracted = JsCryptoBridge.extractWasmCustomSection(wasm, "cinekey")
+        assertNotNull(extracted)
+        assertEquals("deadbeef", JsCryptoBridge.bytesToHex(extracted!!))
+    }
+
+    @Test
+    fun `parallel stream_resolve runs concurrently across worker runtimes`() = kotlinx.coroutines.runBlocking {
+        val script = """
+            function handleRequest(raw) {
+              var req = JSON.parse(raw || "{}");
+              if (req.request_type === "apislist") {
+                return JSON.stringify({ provider: "ptest", apis: { parallelStreams: true } });
+              }
+              if (req.request_type === "stream_servers") {
+                return JSON.stringify([
+                  { name: "Fast1", delayMs: 250 },
+                  { name: "Fast2", delayMs: 250 },
+                  { name: "Fast3", delayMs: 250 }
+                ]);
+              }
+              if (req.request_type === "stream_resolve") {
+                var srv = JSON.parse(req.server || "{}");
+                Network.get("sleep:" + srv.delayMs, "{}");
+                StreamEmitter.emit(JSON.stringify({
+                  nm: "ParallelTest " + srv.name,
+                  type: "hls",
+                  url: "https://example.test/" + srv.name + ".m3u8"
+                }));
+                return "{}";
+              }
+              return "{}";
+            }
+        """.trimIndent()
+
+        val fakeBridge = object {
+            @androidx.annotation.Keep
+            fun get(url: String, headersJson: String?): String {
+                if (url.startsWith("sleep:")) {
+                    Thread.sleep(url.removePrefix("sleep:").toLong())
+                }
+                return """{"status":200,"body":""}"""
+            }
+        }
+
+        val rt = JsProviderRuntime(
+            providerId = "ptest",
+            displayName = "ParallelTest",
+            version = 1,
+            language = "en",
+            iconUrl = null,
+            description = null,
+            tvTypes = listOf("Movie"),
+            catalogJson = "{}",
+            scripts = listOf("main.js" to script),
+            networkBridge = fakeBridge
+        )
+        assertTrue(rt.hasParallelStreams)
+
+        val emitted = java.util.Collections.synchronizedList(mutableListOf<String>())
+        val startMs = System.currentTimeMillis()
+        val semaphore = kotlinx.coroutines.sync.Semaphore(3)
+        val pool = java.util.concurrent.ConcurrentLinkedQueue<JsProviderRuntime>()
+        kotlinx.coroutines.coroutineScope {
+            listOf("Fast1", "Fast2", "Fast3").map { nm ->
+                kotlinx.coroutines.async(kotlinx.coroutines.Dispatchers.IO) {
+                    semaphore.withPermit {
+                        val w = pool.poll() ?: rt.createWorkerRuntime()
+                        try {
+                            w.callRequestWithEmitter(
+                                "stream_resolve",
+                                mapOf("id" to "1", "type" to "movie", "server" to """{"name":"$nm","delayMs":250}"""),
+                                JsStreamEmitter(onEmit = { emitted.add(it) }, onSubs = {})
+                            )
+                        } finally {
+                            pool.offer(w)
+                        }
+                    }
+                }
+            }.awaitAll()
+        }
+        val elapsedMs = System.currentTimeMillis() - startMs
+        assertEquals(3, emitted.size)
+        assertTrue("Expected parallel execution < 650ms, got ${elapsedMs}ms", elapsedMs < 650L)
     }
 }

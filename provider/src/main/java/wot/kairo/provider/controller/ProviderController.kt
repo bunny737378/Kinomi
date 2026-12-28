@@ -17,6 +17,8 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeoutOrNull
@@ -744,7 +746,7 @@ object ProviderController {
             if (streamUrl.isBlank()) return null
 
             val idx = serverCounter.getAndIncrement()
-            val rawName = sObj.optString("nm", "Server ${idx + 1}").trim()
+            val rawName = stripProviderPrefix(sObj.optString("nm", "Server ${idx + 1}").trim(), entry.runtime.displayName, entry.shortDisplayName)
             val rawType = sObj.optString("type", "hls").trim().lowercase()
             val hdrs = parseStringMap(sObj.optJSONObject("headers"))
             val audioTag = sObj.optString("audioTag", "").takeIf { it.isNotBlank() }
@@ -830,6 +832,103 @@ object ProviderController {
             }
         )
 
+        suspend fun emitParsedObject(sObj: JSONObject) {
+            val parsed = parseServerObject(sObj) ?: return
+            if (parsed.second.isNotEmpty()) {
+                onSubtitlesUpdated(collectedSubs.toList())
+            }
+            onServerFound(parsed.first)
+        }
+
+        if (entry.runtime.hasParallelStreams) {
+            val descRaw = withTimeoutOrNull(25_000L) {
+                entry.runtime.callRequest(
+                    "stream_servers",
+                    mapOf("id" to targetId, "type" to mediaType)
+                )
+            } ?: return@withContext
+
+            val descriptors = mutableListOf<JSONObject>()
+            val trimmed = descRaw.trim()
+            if (trimmed.startsWith("[")) {
+                val arr = runCatching { JSONArray(trimmed) }.getOrNull()
+                if (arr != null) {
+                    for (i in 0 until arr.length()) {
+                        arr.optJSONObject(i)?.let { descriptors.add(it) }
+                    }
+                }
+            } else if (trimmed.startsWith("{")) {
+                val obj = runCatching { JSONObject(trimmed) }.getOrNull()
+                if (obj != null) {
+                    val fastSubs = parseSubsArray(obj.optJSONArray("subtitles"), emptyMap(), -1)
+                    if (fastSubs.isNotEmpty()) {
+                        onSubtitlesUpdated(collectedSubs.toList())
+                    }
+                    val arr = obj.optJSONArray("servers")
+                    if (arr != null) {
+                        for (i in 0 until arr.length()) {
+                            arr.optJSONObject(i)?.let { descriptors.add(it) }
+                        }
+                    }
+                }
+            }
+
+            if (descriptors.isEmpty()) return@withContext
+
+            val concurrency = minOf(8, descriptors.size)
+            val semaphore = Semaphore(concurrency)
+            val workerPool = java.util.concurrent.ConcurrentLinkedQueue<wot.kairo.provider.engine.JsProviderRuntime>()
+
+            coroutineScope {
+                descriptors.map { descObj ->
+                    async(Dispatchers.IO) {
+                        semaphore.withPermit {
+                            val worker = workerPool.poll() ?: entry.runtime.createWorkerRuntime()
+                            try {
+                                val resRaw = withTimeoutOrNull(18_000L) {
+                                    worker.callRequestWithEmitter(
+                                        "stream_resolve",
+                                        mapOf(
+                                            "id" to targetId,
+                                            "type" to mediaType,
+                                            "server" to descObj.toString()
+                                        ),
+                                        emitter
+                                    )
+                                } ?: return@withPermit
+
+                                val rTrim = resRaw.trim()
+                                if (rTrim.startsWith("[")) {
+                                    val arr = runCatching { JSONArray(rTrim) }.getOrNull() ?: return@withPermit
+                                    for (j in 0 until arr.length()) {
+                                        val sObj = arr.optJSONObject(j) ?: continue
+                                        emitParsedObject(sObj)
+                                    }
+                                } else if (rTrim.startsWith("{")) {
+                                    val sObj = runCatching { JSONObject(rTrim) }.getOrNull() ?: return@withPermit
+                                    if (sObj.has("url")) {
+                                        emitParsedObject(sObj)
+                                    } else {
+                                        val arr = sObj.optJSONArray("streams") ?: return@withPermit
+                                        for (j in 0 until arr.length()) {
+                                            arr.optJSONObject(j)?.let { emitParsedObject(it) }
+                                        }
+                                    }
+                                }
+                            } catch (ce: CancellationException) {
+                                throw ce
+                            } catch (t: Throwable) {
+                                Log.w(TAG, "Parallel stream resolve failed for ${entry.displayName}: ${t.message}")
+                            } finally {
+                                workerPool.offer(worker)
+                            }
+                        }
+                    }
+                }.awaitAll()
+            }
+            return@withContext
+        }
+
         val raw = withTimeoutOrNull(60_000L) {
             entry.runtime.callRequestWithEmitter(
                 "stream",
@@ -842,11 +941,7 @@ object ProviderController {
         val streamsArr = runCatching { JSONArray(raw) }.getOrNull() ?: return@withContext
         for (i in 0 until streamsArr.length()) {
             val sObj = streamsArr.optJSONObject(i) ?: continue
-            val parsed = parseServerObject(sObj) ?: continue
-            if (parsed.second.isNotEmpty()) {
-                onSubtitlesUpdated(collectedSubs.toList())
-            }
-            onServerFound(parsed.first)
+            emitParsedObject(sObj)
         }
     }
 
@@ -944,6 +1039,24 @@ object ProviderController {
             lower.contains("[sub]") || Regex("\\bsub(bed)?\\b").containsMatchIn(lower) -> "Sub"
             else -> null
         }
+    }
+
+    internal fun stripProviderPrefix(rawName: String, displayName: String, shortName: String): String {
+        var result = rawName.trim()
+        val prefixes = listOf(displayName, shortName)
+            .map { it.trim() }
+            .filter { it.isNotBlank() }
+            .distinctBy { it.lowercase() }
+            .sortedByDescending { it.length }
+        for (p in prefixes) {
+            val rx = Regex("^" + Regex.escape(p) + "[\\s:\\-•|]+", RegexOption.IGNORE_CASE)
+            val cleaned = result.replaceFirst(rx, "").trim()
+            if (cleaned.isNotBlank()) {
+                result = cleaned
+                break
+            }
+        }
+        return result.ifBlank { rawName.trim() }
     }
 
     private fun extractQualityFromText(text: String): String? {
