@@ -8,6 +8,42 @@ import org.mozilla.javascript.Context
 import org.mozilla.javascript.Function
 import org.mozilla.javascript.ScriptableObject
 
+interface ProviderStorageStore {
+    fun get(key: String): String
+    fun set(key: String, value: String?)
+    fun remove(key: String)
+    fun clear()
+}
+
+@Keep
+class JsStorageBridge(private val store: ProviderStorageStore? = null) {
+    @Keep
+    fun get(key: String?): String {
+        if (key.isNullOrBlank()) return ""
+        return runCatching { store?.get(key).orEmpty() }.getOrDefault("")
+    }
+
+    @Keep
+    fun has(key: String?): Boolean = get(key).isNotBlank()
+
+    @Keep
+    fun set(key: String?, value: String?) {
+        if (key.isNullOrBlank()) return
+        runCatching { store?.set(key, value) }
+    }
+
+    @Keep
+    fun remove(key: String?) {
+        if (key.isNullOrBlank()) return
+        runCatching { store?.remove(key) }
+    }
+
+    @Keep
+    fun clear() {
+        runCatching { store?.clear() }
+    }
+}
+
 @Keep
 class JsStreamEmitter(
     private val onEmit: (String) -> Unit,
@@ -123,6 +159,7 @@ class JsProviderRuntime(
     private val scripts: List<Pair<String, String>>,
     private val networkBridge: Any = JsNetworkBridge(),
     private val cryptoBridge: Any = JsCryptoBridge,
+    private val storageBridge: Any = JsStorageBridge(),
     private val skipInitProbe: Boolean = false
 ) {
     private val scope: ScriptableObject
@@ -139,6 +176,7 @@ class JsProviderRuntime(
             val globalScope = cx.initStandardObjects()
             ScriptableObject.putProperty(globalScope, "Network", Context.javaToJS(networkBridge, globalScope))
             ScriptableObject.putProperty(globalScope, "CryptoBridge", Context.javaToJS(cryptoBridge, globalScope))
+            ScriptableObject.putProperty(globalScope, "Storage", Context.javaToJS(storageBridge, globalScope))
             val safeCatalog = if (catalogJson.trim().startsWith("{")) catalogJson.trim() else "{}"
             cx.evaluateString(globalScope, "var CATALOG_DATA = $safeCatalog;", "catalog.json", 1, null)
             for ((scriptName, scriptCode) in scripts) {
@@ -177,6 +215,7 @@ class JsProviderRuntime(
         scripts = scripts,
         networkBridge = networkBridge,
         cryptoBridge = cryptoBridge,
+        storageBridge = storageBridge,
         skipInitProbe = true
     )
 

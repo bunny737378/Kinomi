@@ -18,6 +18,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 import wot.kairo.provider.data.CacheBreakdown
 import wot.kairo.provider.data.CacheCategory
+import wot.kairo.provider.data.ProviderSettingField
 import java.io.File
 import java.util.concurrent.ConcurrentHashMap
 
@@ -67,7 +68,8 @@ data class InstalledExtensionInfo(
     val providedEntries: List<ProviderEntry>,
     val iconUrl: String? = null,
     val cachedIconPath: String? = null,
-    val hasSettings: Boolean = false
+    val hasSettings: Boolean = false,
+    val settingsSchema: List<ProviderSettingField> = emptyList()
 )
 
 sealed class AddSourceResult {
@@ -304,6 +306,27 @@ object ExtensionController {
                 }
                 if (scriptPairs.isEmpty()) throw IllegalStateException("No scripts in $id")
 
+                val settingsArr = manifest.optJSONArray("settings")
+                val settingsSchema = buildList {
+                    if (settingsArr != null) {
+                        for (i in 0 until settingsArr.length()) {
+                            val obj = settingsArr.optJSONObject(i) ?: continue
+                            val key = obj.optString("key", "").trim()
+                            if (key.isBlank()) continue
+                            add(
+                                ProviderSettingField(
+                                    key = key,
+                                    label = obj.optString("label", key).ifBlank { key },
+                                    type = obj.optString("type", "text").ifBlank { "text" },
+                                    hint = obj.optString("hint", ""),
+                                    required = obj.optBoolean("required", false)
+                                )
+                            )
+                        }
+                    }
+                }
+                val storageBridge = JsStorageBridge(createProviderStorageStore(context, id))
+
                 val runtime = JsProviderRuntime(
                     providerId = id,
                     displayName = name,
@@ -313,7 +336,8 @@ object ExtensionController {
                     description = desc,
                     tvTypes = tvTypes,
                     catalogJson = catalogText,
-                    scripts = scriptPairs
+                    scripts = scriptPairs,
+                    storageBridge = storageBridge
                 )
                 loadedRuntimes[id] = runtime
 
@@ -349,7 +373,8 @@ object ExtensionController {
                         providedEntries = listOf(entry),
                         iconUrl = iconUrl,
                         cachedIconPath = cachedIcon,
-                        hasSettings = false
+                        hasSettings = settingsSchema.isNotEmpty(),
+                        settingsSchema = settingsSchema
                     )
                 )
             }.onFailure { err ->
@@ -768,6 +793,46 @@ object ExtensionController {
             _repoPlugins.value = _repoPlugins.value - repoUrl
             saveRepositories(ctx, updated)
         }
+    }
+
+    private fun createProviderStorageStore(context: Context, providerId: String): ProviderStorageStore {
+        val safeId = providerId.lowercase().replace(Regex("[^a-z0-9._-]"), "_")
+        val prefs = context.applicationContext.getSharedPreferences("kinomi_provider_storage_$safeId", Context.MODE_PRIVATE)
+        return object : ProviderStorageStore {
+            override fun get(key: String): String = prefs.getString(key, "").orEmpty()
+            override fun set(key: String, value: String?) {
+                if (value == null) prefs.edit().remove(key).apply()
+                else prefs.edit().putString(key, value).apply()
+            }
+            override fun remove(key: String) {
+                prefs.edit().remove(key).apply()
+            }
+            override fun clear() {
+                prefs.edit().clear().apply()
+            }
+        }
+    }
+
+    fun getPluginSettingValues(context: Context, internalName: String): Map<String, String> {
+        val info = _installedPlugins.value.firstOrNull { it.internalName.equals(internalName, ignoreCase = true) }
+            ?: return emptyMap()
+        val store = createProviderStorageStore(context, info.internalName)
+        return info.settingsSchema.associate { it.key to store.get(it.key) }
+    }
+
+    fun savePluginSettingValues(context: Context, internalName: String, values: Map<String, String>) {
+        val store = createProviderStorageStore(context, internalName)
+        values.forEach { (k, v) ->
+            val trimmed = v.trim()
+            if (trimmed.isEmpty()) store.remove(k) else store.set(k, trimmed)
+        }
+        // Clear any cached session token so the provider logs in fresh with updated credentials.
+        store.remove("sessionCookie")
+        store.remove("sessionCookieExp")
+    }
+
+    fun clearPluginSettingValues(context: Context, internalName: String) {
+        createProviderStorageStore(context, internalName).clear()
     }
 
     fun openPluginSettings(context: Context, filePath: String): Result<Unit> =

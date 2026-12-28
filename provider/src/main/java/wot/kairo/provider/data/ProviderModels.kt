@@ -41,6 +41,14 @@ data class SitePluginInfo(
     val iconUrl: String?
 )
 
+data class ProviderSettingField(
+    val key: String,
+    val label: String,
+    val type: String = "text",
+    val hint: String = "",
+    val required: Boolean = false
+)
+
 data class InstalledPluginInfo(
     val internalName: String,
     val filePath: String,
@@ -51,7 +59,8 @@ data class InstalledPluginInfo(
     val providedEntries: List<ProviderInfo>,
     val iconUrl: String? = null,
     val cachedIconPath: String? = null,
-    val hasSettings: Boolean = false
+    val hasSettings: Boolean = false,
+    val settingsSchema: List<ProviderSettingField> = emptyList()
 )
 
 data class StremioAddonInfo(

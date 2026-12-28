@@ -35,6 +35,9 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -49,6 +52,7 @@ import wot.kairo.app.ui.theme.AppColors
 import wot.kairo.app.ui.theme.LocalAppFontFamily
 import wot.kairo.provider.controller.ProviderController
 import wot.kairo.provider.data.AddSourceOutcome
+import wot.kairo.provider.data.InstalledPluginInfo
 import wot.kairo.provider.data.RepoInfo
 import wot.kairo.provider.data.SitePluginInfo
 import wot.kairo.provider.data.StremioAddonCategoryInfo
@@ -97,6 +101,7 @@ fun ProvidersScreen(
     var expandedRepoUrl by remember { mutableStateOf<String?>(null) }
     var pluginFilterQuery by remember { mutableStateOf("") }
     var repoPendingDelete by remember { mutableStateOf<RepoInfo?>(null) }
+    var pluginToConfigure by remember { mutableStateOf<InstalledPluginInfo?>(null) }
 
     // Stremio state
     var stremioInput by remember { mutableStateOf("") }
@@ -546,10 +551,14 @@ fun ProvidersScreen(
                                 },
                                 onOpenSettings = if (info.hasSettings) {
                                     {
-                                        ProviderController.openPluginSettings(context, info.filePath)
-                                            .onFailure { err ->
-                                                AppToastManager.showError(err.message ?: "Could not open extension settings")
-                                            }
+                                        if (info.settingsSchema.isNotEmpty()) {
+                                            pluginToConfigure = info
+                                        } else {
+                                            ProviderController.openPluginSettings(context, info.filePath)
+                                                .onFailure { err ->
+                                                    AppToastManager.showError(err.message ?: "Could not open extension settings")
+                                                }
+                                        }
                                     }
                                 } else null,
                                 onUninstall = {
@@ -843,6 +852,91 @@ fun ProvidersScreen(
             dismissButton = {
                 TextButton(onClick = { stremioPendingDelete = null }) {
                     Text("Cancel", color = AppColors.TextSecondary)
+                }
+            }
+        )
+    }
+
+    pluginToConfigure?.let { pluginInfo ->
+        val displayTitle = pluginInfo.providedEntries.firstOrNull()?.displayName ?: pluginInfo.internalName
+        val initialValues = remember(pluginInfo.internalName) {
+            ProviderController.getPluginSettingValues(context, pluginInfo.internalName)
+        }
+        val fieldState = remember(pluginInfo.internalName) {
+            mutableStateMapOf<String, String>().apply {
+                pluginInfo.settingsSchema.forEach { field ->
+                    put(field.key, initialValues[field.key].orEmpty())
+                }
+            }
+        }
+        AlertDialog(
+            onDismissRequest = { pluginToConfigure = null },
+            containerColor = AppColors.Surface,
+            titleContentColor = AppColors.TextPrimary,
+            textContentColor = AppColors.TextSecondary,
+            title = { Text("$displayTitle Settings", fontWeight = FontWeight.Bold) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text(
+                        "Saved privately on this device only.",
+                        color = AppColors.TextMuted,
+                        fontSize = 12.sp
+                    )
+                    pluginInfo.settingsSchema.forEach { field ->
+                        val isPassword = field.type.equals("password", ignoreCase = true)
+                        OutlinedTextField(
+                            value = fieldState[field.key].orEmpty(),
+                            onValueChange = { fieldState[field.key] = it },
+                            label = { Text(field.label) },
+                            placeholder = if (field.hint.isNotBlank()) ({ Text(field.hint) }) else null,
+                            singleLine = true,
+                            visualTransformation = if (isPassword) PasswordVisualTransformation() else VisualTransformation.None,
+                            keyboardOptions = KeyboardOptions(
+                                keyboardType = if (isPassword) KeyboardType.Password else KeyboardType.Text,
+                                imeAction = ImeAction.Next
+                            ),
+                            colors = OutlinedTextFieldDefaults.colors(
+                                focusedBorderColor = AppColors.Accent,
+                                unfocusedBorderColor = AppColors.Border,
+                                focusedTextColor = AppColors.TextPrimary,
+                                unfocusedTextColor = AppColors.TextPrimary,
+                                focusedLabelColor = AppColors.Accent,
+                                unfocusedLabelColor = AppColors.TextSecondary
+                            ),
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        ProviderController.savePluginSettingValues(
+                            context,
+                            pluginInfo.internalName,
+                            fieldState.toMap()
+                        )
+                        pluginToConfigure = null
+                        AppToastManager.showSuccess("Saved $displayTitle settings")
+                    }
+                ) {
+                    Text("Save", color = AppColors.Accent, fontWeight = FontWeight.Bold)
+                }
+            },
+            dismissButton = {
+                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    TextButton(
+                        onClick = {
+                            ProviderController.clearPluginSettingValues(context, pluginInfo.internalName)
+                            pluginToConfigure = null
+                            AppToastManager.showSuccess("Cleared $displayTitle settings")
+                        }
+                    ) {
+                        Text("Clear", color = AppColors.Danger)
+                    }
+                    TextButton(onClick = { pluginToConfigure = null }) {
+                        Text("Cancel", color = AppColors.TextSecondary)
+                    }
                 }
             }
         )

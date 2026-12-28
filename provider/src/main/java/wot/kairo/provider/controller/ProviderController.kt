@@ -241,6 +241,15 @@ object ProviderController {
     suspend fun removeRepository(context: Context, repoUrl: String): Result<Unit> =
         ExtensionController.removeRepository(context, repoUrl)
 
+    fun getPluginSettingValues(context: Context, internalName: String): Map<String, String> =
+        ExtensionController.getPluginSettingValues(context, internalName)
+
+    fun savePluginSettingValues(context: Context, internalName: String, values: Map<String, String>) =
+        ExtensionController.savePluginSettingValues(context, internalName, values)
+
+    fun clearPluginSettingValues(context: Context, internalName: String) =
+        ExtensionController.clearPluginSettingValues(context, internalName)
+
     fun openPluginSettings(context: Context, filePath: String): Result<Unit> =
         ExtensionController.openPluginSettings(context, filePath)
 
@@ -782,6 +791,8 @@ object ProviderController {
             val resolvedMime = when (typeBadge) {
                 "HLS" -> "application/x-mpegURL"
                 "DASH" -> "application/dash+xml"
+                "MP4" -> inferVideoMimeType(streamUrl) ?: "video/mp4"
+                "MKV" -> inferVideoMimeType(streamUrl) ?: "video/x-matroska"
                 else -> inferVideoMimeType(streamUrl)
             }
 
@@ -1130,6 +1141,7 @@ object ProviderController {
         providedEntries = providedEntries.map { it.toProviderInfo() },
         iconUrl = iconUrl,
         cachedIconPath = cachedIconPath,
-        hasSettings = hasSettings
+        hasSettings = hasSettings,
+        settingsSchema = settingsSchema
     )
 }

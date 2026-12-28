@@ -20,6 +20,8 @@ import wot.kairo.provider.controller.ProviderController
 import wot.kairo.provider.engine.ExtensionController
 import wot.kairo.provider.engine.JsCryptoBridge
 import wot.kairo.provider.engine.JsProviderRuntime
+import wot.kairo.provider.engine.JsStorageBridge
+import wot.kairo.provider.engine.ProviderStorageStore
 import wot.kairo.provider.engine.JsStreamEmitter
 import java.io.ByteArrayOutputStream
 import java.io.File
@@ -437,5 +439,49 @@ class ProviderUnitTests {
         val elapsedMs = System.currentTimeMillis() - startMs
         assertEquals(3, emitted.size)
         assertTrue("Expected parallel execution < 650ms, got ${elapsedMs}ms", elapsedMs < 650L)
+    }
+
+    @Test
+    fun jsStorageBridgePersistsAcrossWorkerRuntimes() {
+        val backing = java.util.concurrent.ConcurrentHashMap<String, String>()
+        val store = object : ProviderStorageStore {
+            override fun get(key: String): String = backing[key].orEmpty()
+            override fun set(key: String, value: String?) {
+                if (value == null) backing.remove(key) else backing[key] = value
+            }
+            override fun remove(key: String) { backing.remove(key) }
+            override fun clear() { backing.clear() }
+        }
+        val script = """
+            function handleRequest(reqStr) {
+              var req = JSON.parse(reqStr || "{}");
+              if (req.request_type === "apislist") return JSON.stringify({ provider: "s", apis: {} });
+              if (req.request_type === "put") { Storage.set(req.k, req.v); return JSON.stringify({ ok: true }); }
+              if (req.request_type === "get") { return JSON.stringify({ v: Storage.get(req.k), has: Storage.has(req.k) }); }
+              if (req.request_type === "rm") { Storage.remove(req.k); return JSON.stringify({ ok: true }); }
+              return "{}";
+            }
+        """.trimIndent()
+        val rt = JsProviderRuntime(
+            providerId = "storage_test",
+            displayName = "StorageTest",
+            version = 1,
+            language = "en",
+            iconUrl = null,
+            description = null,
+            tvTypes = listOf("Movie"),
+            catalogJson = "{}",
+            scripts = listOf("main.js" to script),
+            storageBridge = JsStorageBridge(store)
+        )
+        rt.callRequest("put", mapOf("k" to "user", "v" to "demo"))
+        val worker = rt.createWorkerRuntime()
+        val readJson = JSONObject(worker.callRequest("get", mapOf("k" to "user")))
+        assertEquals("demo", readJson.getString("v"))
+        assertTrue(readJson.getBoolean("has"))
+        worker.callRequest("rm", mapOf("k" to "user"))
+        val afterRm = JSONObject(rt.callRequest("get", mapOf("k" to "user")))
+        assertEquals("", afterRm.getString("v"))
+        assertFalse(afterRm.getBoolean("has"))
     }
 }
