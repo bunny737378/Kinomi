@@ -424,59 +424,19 @@ object ExtensionController {
             if (resp.status !in 200..299) {
                 return@withContext Result.failure(IllegalStateException("HTTP ${resp.status} loading ${repoData.url}"))
             }
-            val arr = JSONArray(resp.body.trim())
-            val repoBase = repoData.url.substringBeforeLast('/') + "/"
-            val list = buildList {
-                for (i in 0 until arr.length()) {
-                    val obj = arr.optJSONObject(i) ?: continue
-                    val id = obj.optString("id", "").trim()
-                    if (id.isBlank()) continue
-                    val name = obj.optString("name", id).ifBlank { id }
-                    val rawIcon = obj.optString("icon", "").trim()
-                    val iconUrl = when {
-                        rawIcon.startsWith("http", ignoreCase = true) -> rawIcon
-                        rawIcon.isNotBlank() -> "$repoBase$id/$rawIcon"
-                        else -> "$repoBase$id/$id.png"
-                    }
-                    val manifestUrl = obj.optString("manifest", "").trim()
-                        .ifBlank { "$repoBase$id/manifest.json" }
-                    val manifestMeta = runCatching {
-                        val mResp = KinomiHttp.get(manifestUrl, timeoutSec = 10L)
+            val list = parseProJsonEntries(
+                body = resp.body,
+                repoUrl = repoData.url,
+                fetchManifest = { mUrl ->
+                    runCatching {
+                        val mResp = KinomiHttp.get(mUrl, timeoutSec = 10L)
                         if (mResp.status in 200..299) JSONObject(mResp.body) else null
                     }.getOrNull()
-
-                    val tvTypes = buildList {
-                        val typesArr = manifestMeta?.optJSONArray("tvTypes") ?: obj.optJSONArray("tvTypes")
-                        if (typesArr != null) {
-                            for (t in 0 until typesArr.length()) {
-                                val v = typesArr.optString(t, "").trim()
-                                if (v.isNotBlank()) add(v)
-                            }
-                        }
-                    }
-
-                    add(
-                        SitePlugin(
-                            url = manifestUrl,
-                            status = 1,
-                            version = manifestMeta?.optInt("version", 1) ?: obj.optInt("version", 1),
-                            apiVersion = 1,
-                            name = name,
-                            internalName = id,
-                            authors = emptyList(),
-                            description = obj.optString("description", "").takeIf { it.isNotBlank() }
-                                ?: manifestMeta?.optString("description", "")?.takeIf { it.isNotBlank() },
-                            repositoryUrl = repoData.url,
-                            language = manifestMeta?.optString("language", "en") ?: obj.optString("language", "en"),
-                            iconUrl = iconUrl,
-                            tvTypes = tvTypes,
-                            fileSize = null,
-                            fileHash = null
-                        )
-                    )
                 }
+            )
+            if (list.isNotEmpty() || !_repoPlugins.value.containsKey(repoData.url)) {
+                _repoPlugins.value = _repoPlugins.value + (repoData.url to list)
             }
-            _repoPlugins.value = _repoPlugins.value + (repoData.url to list)
             Result.success(list)
         } catch (ce: CancellationException) {
             throw ce
@@ -484,6 +444,71 @@ object ExtensionController {
             Result.failure(t)
         } finally {
             _loadingRepos.value = _loadingRepos.value - repoData.url
+        }
+    }
+
+    internal fun parseProJsonEntries(
+        body: String,
+        repoUrl: String,
+        fetchManifest: (String) -> JSONObject? = { null }
+    ): List<SitePlugin> {
+        val arr = JSONArray(body.trim())
+        val repoBase = repoUrl.substringBeforeLast('/') + "/"
+        return buildList {
+            for (i in 0 until arr.length()) {
+                val obj = arr.optJSONObject(i) ?: continue
+                // Support both {id, icon, manifest} and {internalName, iconUrl, url} pro.json schemas
+                val id = obj.optString("id", "").trim()
+                    .ifBlank { obj.optString("internalName", "").trim() }
+                if (id.isBlank()) continue
+                val name = obj.optString("name", id).ifBlank { id }
+                val rawIcon = obj.optString("icon", "").trim()
+                    .ifBlank { obj.optString("iconUrl", "").trim() }
+                val iconUrl = when {
+                    rawIcon.startsWith("http", ignoreCase = true) -> rawIcon
+                    rawIcon.isNotBlank() -> "$repoBase$id/$rawIcon"
+                    else -> "$repoBase$id/$id.png"
+                }
+                val manifestUrl = obj.optString("manifest", "").trim()
+                    .ifBlank { obj.optString("url", "").trim() }
+                    .ifBlank { "$repoBase$id/manifest.json" }
+                val manifestMeta = fetchManifest(manifestUrl)
+
+                val tvTypes = buildList {
+                    val typesArr = manifestMeta?.optJSONArray("tvTypes") ?: obj.optJSONArray("tvTypes")
+                    if (typesArr != null) {
+                        for (t in 0 until typesArr.length()) {
+                            val v = typesArr.optString(t, "").trim()
+                            if (v.isNotBlank()) add(v)
+                        }
+                    }
+                }
+
+                val versionVal = manifestMeta?.optInt("version", obj.optInt("version", 1))
+                    ?: obj.optInt("version", 1)
+                val langVal = manifestMeta?.optString("language", "")?.takeIf { it.isNotBlank() }
+                    ?: obj.optString("language", "en").ifBlank { "en" }
+
+                add(
+                    SitePlugin(
+                        url = manifestUrl,
+                        status = 1,
+                        version = versionVal,
+                        apiVersion = 1,
+                        name = name,
+                        internalName = id,
+                        authors = emptyList(),
+                        description = obj.optString("description", "").takeIf { it.isNotBlank() }
+                            ?: manifestMeta?.optString("description", "")?.takeIf { it.isNotBlank() },
+                        repositoryUrl = repoUrl,
+                        language = langVal,
+                        iconUrl = iconUrl,
+                        tvTypes = tvTypes,
+                        fileSize = null,
+                        fileHash = null
+                    )
+                )
+            }
         }
     }
 

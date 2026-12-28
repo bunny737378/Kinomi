@@ -279,4 +279,50 @@ class ProviderUnitTests {
         assertTrue(pluginIcon.exists())
         assertTrue(downloadedPoster.exists())
     }
+
+    @Test
+    fun `parseProJsonEntries supports both internalName-url and id-manifest schemas`() {
+        val repoUrl = "https://raw.githubusercontent.com/bunny737378/Kinomi/provider/pro.json"
+        val modernJson = """
+            [
+              {
+                "name": "AniDap",
+                "internalName": "anidap",
+                "version": 3,
+                "language": "en",
+                "iconUrl": "https://example.test/anidap.png",
+                "url": "https://example.test/anidap/manifest.json",
+                "tvTypes": ["Anime"]
+              },
+              {
+                "name": "Aniyan",
+                "id": "aniyan",
+                "version": 1,
+                "language": "en",
+                "icon": "aniyan.png",
+                "manifest": "https://example.test/aniyan/manifest.json",
+                "tvTypes": ["Anime"]
+              },
+              {
+                "name": "ToonStream",
+                "id": "toonstream",
+                "internalName": "toonstream",
+                "version": 1,
+                "language": "en",
+                "iconUrl": "https://example.test/toonstream.png",
+                "url": "https://example.test/toonstream/manifest.json",
+                "tvTypes": ["Anime", "Cartoon"]
+              }
+            ]
+        """.trimIndent()
+        val parsed = ExtensionController.parseProJsonEntries(modernJson, repoUrl)
+        assertEquals(3, parsed.size)
+        assertEquals("anidap", parsed[0].internalName)
+        assertEquals("https://example.test/anidap.png", parsed[0].iconUrl)
+        assertEquals("https://example.test/anidap/manifest.json", parsed[0].url)
+        assertEquals(3, parsed[0].version)
+        assertEquals("aniyan", parsed[1].internalName)
+        assertEquals("https://raw.githubusercontent.com/bunny737378/Kinomi/provider/aniyan/aniyan.png", parsed[1].iconUrl)
+        assertEquals("toonstream", parsed[2].internalName)
+    }
 }

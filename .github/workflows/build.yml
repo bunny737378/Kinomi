@@ -24,15 +24,22 @@ jobs:
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v4
 
-      - name: Generate release keystore
+      - name: Restore fixed release keystore from Secrets
+        env:
+          KINOMI_KEYSTORE_B64: ${{ secrets.KINOMI_KEYSTORE_B64 }}
+          KINOMI_KEYSTORE_PASS: ${{ secrets.KINOMI_KEYSTORE_PASS }}
+          KINOMI_KEY_ALIAS: ${{ secrets.KINOMI_KEY_ALIAS }}
         run: |
-          keytool -genkeypair -v \
+          if [ -z "$KINOMI_KEYSTORE_B64" ] || [ -z "$KINOMI_KEYSTORE_PASS" ] || [ -z "$KINOMI_KEY_ALIAS" ]; then
+            echo "ERROR: Missing permanent release keystore secrets!"
+            exit 1
+          fi
+          printf '%s' "$KINOMI_KEYSTORE_B64" | base64 -d > "${{ github.workspace }}/kinomi-release.keystore"
+          echo "=== Fixed Release Keystore Fingerprint ==="
+          keytool -list -v \
             -keystore "${{ github.workspace }}/kinomi-release.keystore" \
-            -storepass "kinomi_release_key" \
-            -alias "kinomi" \
-            -keypass "kinomi_release_key" \
-            -keyalg RSA -keysize 2048 -validity 10000 \
-            -dname "CN=Kinomi, OU=App, O=Kinomi, L=Tokyo, S=Tokyo, C=JP"
+            -storepass "$KINOMI_KEYSTORE_PASS" \
+            -alias "$KINOMI_KEY_ALIAS" | grep -E "Alias name:|Owner:|Valid from:|SHA256:"
 
       - name: Make gradlew executable
         run: chmod +x gradlew
@@ -43,9 +50,9 @@ jobs:
       - name: Assemble Release APK
         env:
           KINOMI_KEYSTORE_PATH: ${{ github.workspace }}/kinomi-release.keystore
-          KINOMI_KEYSTORE_PASS: kinomi_release_key
-          KINOMI_KEY_ALIAS: kinomi
-          KINOMI_KEY_PASS: kinomi_release_key
+          KINOMI_KEYSTORE_PASS: ${{ secrets.KINOMI_KEYSTORE_PASS }}
+          KINOMI_KEY_ALIAS: ${{ secrets.KINOMI_KEY_ALIAS }}
+          KINOMI_KEY_PASS: ${{ secrets.KINOMI_KEY_PASS }}
         run: ./gradlew :app:assembleRelease --stacktrace
 
       - name: Verify APK Size (< 30 MB) & Stage Artifact
@@ -61,7 +68,9 @@ jobs:
           echo "Release APK: $APK_PATH"
           echo "Release APK size: ${MB} MB (${BYTES} bytes)"
           echo "size_mb=${MB}" >> "$GITHUB_OUTPUT"
-          cp "$APK_PATH" "Kinomi-v1.0.1-release.apk"
+          cp "$APK_PATH" "Kinomi-v1.0.2-release.apk"
+          echo "=== APK Signing Certificate Fingerprint ==="
+          keytool -printcert -jarfile "Kinomi-v1.0.2-release.apk" | grep -E "Owner:|Valid from:|SHA256:" || true
           if [ "$BYTES" -ge 31457280 ]; then
             echo "ERROR: Release APK exceeds 30 MB limit (${MB} MB)!"
             exit 1
@@ -71,21 +80,21 @@ jobs:
       - name: Upload Release APK Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: Kinomi-v1.0.1-release-apk
-          path: Kinomi-v1.0.1-release.apk
+          name: Kinomi-v1.0.2-release-apk
+          path: Kinomi-v1.0.2-release.apk
           retention-days: 30
 
       - name: Publish Latest GitHub Release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v1.0.1
-          name: "Kinomi v1.0.1"
+          tag_name: v1.0.2
+          name: "Kinomi v1.0.2"
           body: |
             Lightweight Kinomi Android streaming app powered by pure Media3 ExoPlayer (HLS, DASH/MPD, MP4, MKV).
             - Release APK Size: **${{ steps.apk.outputs.size_mb }} MB**
-            - Real-time stream server emitter (servers appear one by one as resolved)
-            - Fixed ExoPlayer playback errors, subtitle-crash fallback, and disappearing server failover race
+            - Fixed **0 providers** bug in Kinomi repository parser (now supports both `id`/`icon`/`manifest` and `internalName`/`iconUrl`/`url`)
+            - **Permanent fixed release signing key** stored in GitHub Actions Secrets — SHA-256 `CC:F4:28:F8:B1:AB:C0:9F:A5:21:3E:58:C5:49:FA:18:14:17:BF:44:EF:56:9B:96:A1:90:49:46:4F:73:9A:D5` (all future updates install in-place without uninstalling!)
             - Dynamic JS Provider Repo: `https://raw.githubusercontent.com/bunny737378/Kinomi/provider/pro.json`
-            - Official Providers: **AniDap**, **Aniyan**, **ToonStream**
-          files: Kinomi-v1.0.1-release.apk
+            - Official Providers: **AniDap** (v3), **Aniyan** (v1), **ToonStream** (v1)
+          files: Kinomi-v1.0.2-release.apk
           make_latest: "true"
