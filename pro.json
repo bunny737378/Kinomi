@@ -51,6 +51,19 @@
     "url": "https://raw.githubusercontent.com/bunny737378/Kinomi/provider/toonstream/manifest.json"
   },
   {
+  "id": "animeunity",
+  "internalName": "animeunity",
+  "name": "AnimeUnity",
+  "version": 1,
+  "language": "it",
+  "description": "Italian SUB ITA & ITA-DUB anime catalog with parallel VixCloud ITA/JPN streams.",
+  "tvTypes": ["Anime", "AnimeMovie"],
+  "icon": "animeunity.png",
+  "iconUrl": "https://raw.githubusercontent.com/bunny737378/Kinomi/provider/animeunity/animeunity.png",
+  "manifest": "https://raw.githubusercontent.com/bunny737378/Kinomi/provider/animeunity/manifest.json",
+  "url": "https://raw.githubusercontent.com/bunny737378/Kinomi/provider/animeunity/manifest.json"
+  },
+  {
     "id": "tmdb",
     "internalName": "tmdb",
     "name": "TMDB",
