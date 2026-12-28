@@ -10,6 +10,7 @@ import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.security.KeyFactory
 import java.security.KeyPairGenerator
+import java.security.MessageDigest
 import java.security.SecureRandom
 import java.security.interfaces.ECPublicKey
 import java.security.spec.ECGenParameterSpec
@@ -357,6 +358,64 @@ object JsCryptoBridge {
             counter++
         }
         return out
+    }
+
+    /**
+     * Fast native SHA-256 proof-of-work + counter-mode SHA-256 XOR decryptor.
+     */
+    @Keep
+    @JvmStatic
+    fun solveSha256PowXor(
+        salt: String,
+        challengeHex: String,
+        maxNonce: Int,
+        base64Data: String,
+        secret: String
+    ): String {
+        return runCatching {
+            val target = hexToBytes(challengeHex.lowercase())
+            if (target.size != 32) return ""
+            val md = MessageDigest.getInstance("SHA-256")
+            val saltBytes = salt.toByteArray(Charsets.UTF_8)
+            var found = -1
+            for (n in 0..maxNonce) {
+                md.reset()
+                md.update(saltBytes)
+                md.update(n.toString().toByteArray(Charsets.UTF_8))
+                if (md.digest().contentEquals(target)) {
+                    found = n
+                    break
+                }
+            }
+            if (found < 0) return ""
+            md.reset()
+            val key = md.digest("$salt:$found:$secret".toByteArray(Charsets.UTF_8))
+            val data = Base64.decode(base64Data, Base64.DEFAULT)
+            val out = ByteArray(data.size)
+            val ctrBuf = ByteArray(4)
+            var off = 0
+            var ctr = 0
+            while (off < data.size) {
+                ctrBuf[0] = ((ctr ushr 24) and 0xFF).toByte()
+                ctrBuf[1] = ((ctr ushr 16) and 0xFF).toByte()
+                ctrBuf[2] = ((ctr ushr 8) and 0xFF).toByte()
+                ctrBuf[3] = (ctr and 0xFF).toByte()
+                md.reset()
+                md.update(key)
+                md.update(ctrBuf)
+                val block = md.digest()
+                val chunk = minOf(32, data.size - off)
+                for (i in 0 until chunk) {
+                    out[off + i] = (data[off + i].toInt() xor block[i].toInt()).toByte()
+                }
+                off += 32
+                ctr++
+            }
+            String(out, Charsets.UTF_8)
+        }.getOrElse { err ->
+            Log.w("JsCryptoBridge", "solveSha256PowXor failed: ${err.message}")
+            ""
+        }
     }
 
     internal fun hexToBytes(hex: String): ByteArray {

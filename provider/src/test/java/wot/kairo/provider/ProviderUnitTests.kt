@@ -484,4 +484,33 @@ class ProviderUnitTests {
         assertEquals("", afterRm.getString("v"))
         assertFalse(afterRm.getBoolean("has"))
     }
+
+    @Test
+    fun solveSha256PowXorRoundTrip() {
+        val md = java.security.MessageDigest.getInstance("SHA-256")
+        val salt = "testSalt"
+        val nonce = 1234
+        val secret = "testSecret"
+        val challengeHex = md.digest("$salt$nonce".toByteArray(Charsets.UTF_8))
+            .joinToString("") { "%02x".format(it) }
+        val key = md.digest("$salt:$nonce:$secret".toByteArray(Charsets.UTF_8))
+        val expected = "{\"url\":\"https://example.com/master.m3u8\"}"
+        val plain = expected.toByteArray(Charsets.UTF_8)
+        val enc = ByteArray(plain.size)
+        var off = 0
+        var ctr = 0
+        while (off < plain.size) {
+            md.reset()
+            md.update(key)
+            md.update(byteArrayOf((ctr ushr 24).toByte(), (ctr ushr 16).toByte(), (ctr ushr 8).toByte(), ctr.toByte()))
+            val blk = md.digest()
+            val n = minOf(32, plain.size - off)
+            for (i in 0 until n) enc[off + i] = (plain[off + i].toInt() xor blk[i].toInt()).toByte()
+            off += 32
+            ctr++
+        }
+        val b64 = android.util.Base64.encodeToString(enc, android.util.Base64.NO_WRAP)
+        val dec = wot.kairo.provider.engine.JsCryptoBridge.solveSha256PowXor(salt, challengeHex, 2000, b64, secret)
+        assertEquals(expected, dec)
+    }
 }
