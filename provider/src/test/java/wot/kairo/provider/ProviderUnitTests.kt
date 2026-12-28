@@ -418,7 +418,7 @@ class ProviderUnitTests {
         val pool = java.util.concurrent.ConcurrentLinkedQueue<JsProviderRuntime>()
         kotlinx.coroutines.coroutineScope {
             listOf("Fast1", "Fast2", "Fast3").map { nm ->
-                kotlinx.coroutines.async(kotlinx.coroutines.Dispatchers.IO) {
+                async(kotlinx.coroutines.Dispatchers.IO) {
                     semaphore.withPermit {
                         val w = pool.poll() ?: rt.createWorkerRuntime()
                         try {
