@@ -8,6 +8,26 @@ import org.mozilla.javascript.Function
 import org.mozilla.javascript.ScriptableObject
 
 @Keep
+class JsStreamEmitter(
+    private val onEmit: (String) -> Unit,
+    private val onSubs: (String) -> Unit
+) {
+    @Keep
+    fun emit(streamJson: String?) {
+        if (!streamJson.isNullOrBlank()) {
+            onEmit(streamJson)
+        }
+    }
+
+    @Keep
+    fun emitSubs(subsJson: String?) {
+        if (!subsJson.isNullOrBlank()) {
+            onSubs(subsJson)
+        }
+    }
+}
+
+@Keep
 class JsNetworkBridge {
     @Keep
     fun get(url: String): String = get(url, null)
@@ -121,6 +141,14 @@ class JsProviderRuntime(
     }
 
     fun callRequest(requestType: String, params: Map<String, Any?> = emptyMap()): String {
+        return callRequestWithEmitter(requestType, params, null)
+    }
+
+    fun callRequestWithEmitter(
+        requestType: String,
+        params: Map<String, Any?> = emptyMap(),
+        emitter: JsStreamEmitter? = null
+    ): String {
         val reqObj = JSONObject().apply {
             put("request_type", requestType)
             params.forEach { (k, v) ->
@@ -131,12 +159,20 @@ class JsProviderRuntime(
         return try {
             cx.optimizationLevel = -1
             cx.languageVersion = Context.VERSION_ES6
+            if (emitter != null) {
+                ScriptableObject.putProperty(scope, "StreamEmitter", Context.javaToJS(emitter, scope))
+            } else {
+                ScriptableObject.deleteProperty(scope, "StreamEmitter")
+            }
             val result = handleRequestFn.call(cx, scope, scope, arrayOf(reqObj.toString()))
             Context.toString(result)
         } catch (t: Throwable) {
             Log.w("JsProviderRuntime", "[$providerId] handleRequest($requestType) failed: ${t.message}")
             "{}"
         } finally {
+            if (emitter != null) {
+                runCatching { ScriptableObject.deleteProperty(scope, "StreamEmitter") }
+            }
             Context.exit()
         }
     }

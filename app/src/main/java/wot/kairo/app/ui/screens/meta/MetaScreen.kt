@@ -305,7 +305,7 @@ fun MetaScreen(
                     },
                     onSelectServer = { srv -> vm.selectServer(srv) },
                     onSelectServerId = { srvId -> vm.selectServerById(srvId) },
-                    onHandlePlaybackError = { srvId -> vm.handlePlaybackErrorForServer(srvId) },
+                    onHandlePlaybackError = { srvId, reason -> vm.handlePlaybackErrorForServer(srvId, reason) },
                     onClearFailover = { vm.clearFailoverMessage() },
                     onMinimizeStreams = { vm.minimizeStreams() },
                     onExpandStreams = { vm.expandStreams() },
@@ -337,7 +337,7 @@ private fun MetaLoadedContent(
     onMovieStreamsClick: (DownloadItem?, Boolean) -> Unit,
     onSelectServer: (StreamServerItem) -> Unit,
     onSelectServerId: (String) -> Unit,
-    onHandlePlaybackError: (String) -> Boolean,
+    onHandlePlaybackError: (String, String?) -> Boolean,
     onClearFailover: () -> Unit,
     onMinimizeStreams: () -> Unit,
     onExpandStreams: () -> Unit,
@@ -597,23 +597,28 @@ private fun MetaLoadedContent(
         }
     }
 
-    // Auto-failover to next server when current server fails
+    // Auto-failover to next server when current server fails (guarded against stale error domino wipeout)
     val selectedServer = streamState.selectedServer
-    LaunchedEffect(playerUiState.errorMessage, selectedServer?.id) {
+    LaunchedEffect(playerUiState.errorMessage, selectedServer?.id, playerUiState.activeSource?.id) {
         val err = playerUiState.errorMessage
         val srv = selectedServer
-        if (!err.isNullOrBlank() &&
-            srv != null &&
+        if (err.isNullOrBlank()) {
+            return@LaunchedEffect
+        }
+        if (srv != null &&
             !srv.id.startsWith("offline::") &&
             streamState.activeKey != null
         ) {
-            val errKey = "${streamState.activeKey}::${srv.id}"
-            if (lastReportedErrorKey != errKey) {
-                lastReportedErrorKey = errKey
+            val expectedSourceId = "${streamState.activeKey}::${srv.id}"
+            if (playerUiState.activeSource?.id != expectedSourceId) {
+                return@LaunchedEffect
+            }
+            if (lastReportedErrorKey != expectedSourceId) {
+                lastReportedErrorKey = expectedSourceId
                 if (playerUiState.hasUserStarted) {
                     autoPlayActiveSession = true
                 }
-                onHandlePlaybackError(srv.id)
+                onHandlePlaybackError(srv.id, err)
             }
         }
     }
@@ -640,7 +645,12 @@ private fun MetaLoadedContent(
                 )
                 playerEngine.loadAndPrebuffer(off)
             } else {
-                val mergedSubs = (selectedServer.subtitles + streamState.subtitles)
+                val serverSubs = if (selectedServer.subtitles.isNotEmpty()) {
+                    selectedServer.subtitles
+                } else {
+                    streamState.subtitles
+                }
+                val mergedSubs = serverSubs
                     .filter { it.url.isNotBlank() }
                     .distinctBy { it.url.trim() }
                     .map { sub ->
@@ -932,7 +942,15 @@ private fun MetaLoadedContent(
                         onEpisodeClick(targetEp, epDl)
                     }
                 },
-                onSelectServer = onSelectServerId,
+                onSelectServer = { srvId ->
+                    val currentKey = streamState.activeKey
+                    val sameSelected = currentKey != null && selectedServer?.id == srvId
+                    lastReportedErrorKey = null
+                    onSelectServerId(srvId)
+                    if (sameSelected) {
+                        playerEngine.retry()
+                    }
+                },
                 onEnterPip = currentOnEnterPip
             )
         }
@@ -1544,7 +1562,14 @@ private fun MetaLoadedContent(
                 StreamServersPanelBody(
                     streamState = streamState,
                     episodeHeaderLabel = streamState.barLabel.takeIf { it != "Movie" && it.isNotBlank() },
-                    onSelectServer = onSelectServer,
+                    onSelectServer = { srv ->
+                        val sameSelected = selectedServer?.id == srv.id
+                        lastReportedErrorKey = null
+                        onSelectServer(srv)
+                        if (sameSelected) {
+                            playerEngine.retry()
+                        }
+                    },
                     onRetry = onRetryStreams
                 )
             }

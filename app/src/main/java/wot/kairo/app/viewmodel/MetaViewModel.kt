@@ -78,6 +78,9 @@ class MetaViewModel : ViewModel() {
     private val triedFailedServerIds: MutableSet<String> = Collections.synchronizedSet(mutableSetOf())
 
     @Volatile
+    private var lastPlaybackError: String? = null
+
+    @Volatile
     private var userPickedServer: Boolean = false
     private val requestCounter = AtomicLong(0L)
     private val streamRequestCounter = AtomicLong(0L)
@@ -257,6 +260,8 @@ class MetaViewModel : ViewModel() {
 
     fun selectServer(server: StreamServerItem) {
         userPickedServer = true
+        triedFailedServerIds.remove(server.id)
+        lastPlaybackError = null
         _streamState.update { it.copy(selectedServer = server, failoverMessage = null, errorMessage = null) }
     }
 
@@ -276,25 +281,28 @@ class MetaViewModel : ViewModel() {
      * without closing the player, displaying progressive status prompts.
      * Returns true if failover is retrying or waiting for incoming streams, false if exhausted.
      */
-    fun handlePlaybackErrorForServer(failedServerId: String): Boolean {
+    fun handlePlaybackErrorForServer(failedServerId: String, reason: String? = null): Boolean {
         val current = _streamState.value
         if (current.activeKey == null) return false
         if (failedServerId.startsWith("offline::")) return false
+        if (!reason.isNullOrBlank()) {
+            lastPlaybackError = reason
+        }
         if (!triedFailedServerIds.add(failedServerId)) return current.selectedServer != null || current.isLoading
 
         userPickedServer = false
-        val remaining = current.servers.filterNot { it.id in triedFailedServerIds }
-        val nextServer = remaining.firstOrNull { isDirectPlayable(it) } ?: remaining.firstOrNull()
+        val untried = current.servers.filterNot { it.id in triedFailedServerIds }
+        val nextServer = untried.firstOrNull { isDirectPlayable(it) } ?: untried.firstOrNull()
         val prompt = if (triedFailedServerIds.size <= 1) {
             "Server failed, trying other..."
         } else {
-            "Still trying..."
+            "Still trying (${triedFailedServerIds.size}/${current.servers.size})..."
         }
 
         return if (nextServer != null) {
+            // Keep all discovered servers visible so the user can inspect or manually retry any server
             _streamState.update {
                 it.copy(
-                    servers = remaining,
                     selectedServer = nextServer,
                     failoverMessage = prompt,
                     errorMessage = null
@@ -304,19 +312,21 @@ class MetaViewModel : ViewModel() {
         } else if (current.isLoading) {
             _streamState.update {
                 it.copy(
-                    servers = emptyList(),
-                    selectedServer = null,
                     failoverMessage = prompt
                 )
             }
             true
         } else {
+            val detail = lastPlaybackError?.takeIf { it.isNotBlank() }
+            val finalMsg = if (detail != null) {
+                "All servers failed for ${current.barLabel}: $detail"
+            } else {
+                "All servers failed to play for ${current.barLabel}."
+            }
             _streamState.update {
                 it.copy(
-                    servers = emptyList(),
-                    selectedServer = null,
                     failoverMessage = null,
-                    errorMessage = "All servers failed to play for ${current.barLabel}."
+                    errorMessage = finalMsg
                 )
             }
             false
@@ -347,6 +357,7 @@ class MetaViewModel : ViewModel() {
         streamRequestCounter.incrementAndGet()
         streamJob?.cancel()
         triedFailedServerIds.clear()
+        lastPlaybackError = null
         userPickedServer = false
         _streamState.value = StreamSheetState()
     }
@@ -441,14 +452,21 @@ class MetaViewModel : ViewModel() {
 
                 if (streamRequestCounter.get() == myStreamId) {
                     _streamState.update { current ->
-                        val exhaustedFailover = current.servers.isEmpty() && triedFailedServerIds.isNotEmpty()
+                        val onlineServers = current.servers.filterNot { it.id.startsWith("offline::") }
+                        val allOnlineFailed = onlineServers.isNotEmpty() && onlineServers.all { it.id in triedFailedServerIds } &&
+                            current.servers.none { it.id.startsWith("offline::") }
+                        val detail = lastPlaybackError?.takeIf { it.isNotBlank() }
                         current.copy(
                             isLoading = false,
-                            failoverMessage = if (current.servers.isEmpty()) null else current.failoverMessage,
+                            failoverMessage = if (allOnlineFailed || current.servers.isEmpty()) null else current.failoverMessage,
                             errorMessage = when {
-                                current.servers.isNotEmpty() -> null
-                                exhaustedFailover -> "All available servers failed to play for $barLabel."
-                                else -> "No servers found for $barLabel."
+                                current.servers.isEmpty() -> "No servers found for $barLabel."
+                                allOnlineFailed -> if (detail != null) {
+                                    "All servers failed for $barLabel: $detail"
+                                } else {
+                                    "All available servers failed to play for $barLabel."
+                                }
+                                else -> null
                             }
                         )
                     }
@@ -496,7 +514,6 @@ class MetaViewModel : ViewModel() {
 
     private fun appendServerLive(myStreamId: Long, incoming: StreamServerItem) {
         if (streamRequestCounter.get() != myStreamId) return
-        if (incoming.id in triedFailedServerIds) return
 
         _streamState.update { current ->
             val exists = current.servers.any {
@@ -505,36 +522,36 @@ class MetaViewModel : ViewModel() {
             if (exists) {
                 current
             } else {
+                // Keep each server's own subtitle list intact so background servers never force ExoPlayer to re-prepare
                 val mergedSubs = (current.subtitles + incoming.subtitles).distinctBy { it.url.trim() }
                 val effectiveSubCount = maxOf(current.subtitleCount, incoming.subtitleCount, mergedSubs.size)
-                val updatedServer = incoming.copy(
-                    subtitleCount = effectiveSubCount,
-                    subtitles = mergedSubs
-                )
-                val (offlineServers, onlineServers) = (current.servers + updatedServer)
+                val (offlineServers, onlineServers) = (current.servers + incoming)
                     .partition { it.id.startsWith("offline::") }
                 val sortedServers = offlineServers + onlineServers.sortedByDescending { computePreferenceScore(it) }
 
                 val currentSelected = current.selectedServer
-                val bestOnlineCandidate = sortedServers.firstOrNull { !it.id.startsWith("offline::") && isDirectPlayable(it) }
-                    ?: sortedServers.firstOrNull()
+                val currentSelectedFailed = currentSelected != null && currentSelected.id in triedFailedServerIds
+                val bestUntried = sortedServers.firstOrNull {
+                    !it.id.startsWith("offline::") && it.id !in triedFailedServerIds && isDirectPlayable(it)
+                } ?: sortedServers.firstOrNull { it.id !in triedFailedServerIds }
 
                 val nextSelected = when {
                     userPickedServer && currentSelected != null -> currentSelected
-                    currentSelected == null -> bestOnlineCandidate
-                    !currentSelected.id.startsWith("offline::") && !isDirectPlayable(currentSelected) && isDirectPlayable(updatedServer) -> updatedServer
+                    currentSelected == null || currentSelectedFailed -> bestUntried ?: currentSelected
                     !currentSelected.id.startsWith("offline::") &&
-                        computePreferenceScore(updatedServer) > computePreferenceScore(currentSelected) &&
-                        isDirectPlayable(updatedServer) &&
-                        triedFailedServerIds.isEmpty() -> updatedServer
+                        !isDirectPlayable(currentSelected) &&
+                        isDirectPlayable(incoming) &&
+                        incoming.id !in triedFailedServerIds -> incoming
                     else -> currentSelected
                 }
 
+                val shouldClearFailover = nextSelected != null && nextSelected.id != currentSelected?.id && currentSelectedFailed
                 current.copy(
                     servers = sortedServers,
                     selectedServer = nextSelected,
                     subtitles = mergedSubs,
                     subtitleCount = effectiveSubCount,
+                    failoverMessage = if (shouldClearFailover) "Trying next server..." else current.failoverMessage,
                     errorMessage = null
                 )
             }
@@ -548,17 +565,7 @@ class MetaViewModel : ViewModel() {
             val targetCount = maxOf(current.subtitleCount, merged.size)
             current.copy(
                 subtitles = merged,
-                subtitleCount = targetCount,
-                selectedServer = current.selectedServer?.copy(
-                    subtitleCount = maxOf(current.selectedServer.subtitleCount, targetCount),
-                    subtitles = merged
-                ),
-                servers = current.servers.map { srv ->
-                    srv.copy(
-                        subtitleCount = maxOf(srv.subtitleCount, targetCount),
-                        subtitles = merged
-                    )
-                }
+                subtitleCount = targetCount
             )
         }
     }

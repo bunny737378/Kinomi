@@ -163,14 +163,24 @@ object ExtensionController {
                 loadSavedRepositories(ctx)
                 reloadInstalledProvidersFromDisk(ctx)
 
+                val defaultRepo = _repositories.value.firstOrNull { it.url == DEFAULT_REPO_URL }
+                    ?: RepositoryData(null, DEFAULT_REPO_NAME, DEFAULT_REPO_URL, "Official Kinomi JS providers")
                 if (_loadedProviders.value.isEmpty()) {
-                    val repo = _repositories.value.firstOrNull { it.url == DEFAULT_REPO_URL }
-                        ?: RepositoryData(null, DEFAULT_REPO_NAME, DEFAULT_REPO_URL, "Official Kinomi JS providers")
-                    val pluginsRes = loadRepositoryPlugins(repo, force = true)
+                    val pluginsRes = loadRepositoryPlugins(defaultRepo, force = true)
                     val firstPlugin = pluginsRes.getOrNull()?.firstOrNull { it.internalName == "anidap" }
                         ?: pluginsRes.getOrNull()?.firstOrNull()
                     if (firstPlugin != null) {
                         installPlugin(ctx, firstPlugin)
+                    }
+                } else {
+                    val pluginsRes = runCatching { loadRepositoryPlugins(defaultRepo, force = true) }.getOrNull()
+                    val remoteList = pluginsRes?.getOrNull().orEmpty()
+                    val installedMap = _installedPlugins.value.associateBy { it.internalName.lowercase() }
+                    remoteList.forEach { remote ->
+                        val local = installedMap[remote.internalName.lowercase()]
+                        if (local != null && remote.version > local.version) {
+                            runCatching { installPlugin(ctx, remote) }
+                        }
                     }
                 }
                 initialized = true

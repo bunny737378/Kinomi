@@ -31,7 +31,11 @@ import androidx.media3.datasource.okhttp.OkHttpDataSource
 import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.hls.HlsMediaSource
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
+import androidx.media3.exoplayer.source.MediaSource
+import androidx.media3.exoplayer.source.MergingMediaSource
+import androidx.media3.exoplayer.source.SingleSampleMediaSource
 import androidx.media3.exoplayer.trackselection.DefaultTrackSelector
 import androidx.media3.extractor.DefaultExtractorsFactory
 import androidx.media3.extractor.metadata.id3.ChapterFrame
@@ -132,7 +136,15 @@ class XtreamPlayerEngine(
     }
 
     private val dynamicHeadersRef = AtomicReference<Map<String, String>>(emptyMap())
-    private val okHttpDataSourceFactory = OkHttpDataSource.Factory(okHttpClient).apply {
+    // Dedicated cache-less client so HLS playlists and byte-range requests never collide with OkHttp disk cache
+    private val playbackHttpClient: OkHttpClient = okHttpClient.newBuilder()
+        .cache(null)
+        .followRedirects(true)
+        .followSslRedirects(true)
+        .retryOnConnectionFailure(true)
+        .build()
+
+    private val okHttpDataSourceFactory = OkHttpDataSource.Factory(playbackHttpClient).apply {
         setUserAgent(DEFAULT_USER_AGENT)
     }
 
@@ -142,10 +154,12 @@ class XtreamPlayerEngine(
         val headers = dynamicHeadersRef.get()
         var hasUserAgent = false
         var hasAcceptEncoding = false
+        var hasAccept = false
         headers.forEach { (k, v) ->
             if (k.isNotBlank() && v.isNotBlank()) {
                 if (k.equals("user-agent", ignoreCase = true)) hasUserAgent = true
                 if (k.equals("accept-encoding", ignoreCase = true)) hasAcceptEncoding = true
+                if (k.equals("accept", ignoreCase = true)) hasAccept = true
                 ds.setRequestProperty(k, v)
             }
         }
@@ -155,10 +169,16 @@ class XtreamPlayerEngine(
         if (!hasAcceptEncoding) {
             ds.setRequestProperty("Accept-Encoding", "identity")
         }
+        if (!hasAccept) {
+            ds.setRequestProperty("Accept", "*/*")
+        }
         ds
     }
 
     private val mediaDataSourceFactory = DefaultDataSource.Factory(appContext, dynamicHttpFactory)
+    private val defaultMediaSourceFactory: DefaultMediaSourceFactory
+    private val hlsMediaSourceFactory: HlsMediaSource.Factory = HlsMediaSource.Factory(mediaDataSourceFactory)
+        .setAllowChunklessPreparation(false)
 
     private val trackSelector = DefaultTrackSelector(appContext).apply {
         setParameters(
@@ -176,6 +196,7 @@ class XtreamPlayerEngine(
 
     private var currentTracksSnapshot: Tracks = Tracks.EMPTY
     private var loadedSourceId: String? = null
+    private var retriedWithoutSubsSourceId: String? = null
     private var attachedSubUrls: Set<String> = emptySet()
     private var userDisabledSubtitlesForSource: Boolean = false
     private var autoSelectedVideoSourceId: String? = null
@@ -207,9 +228,10 @@ class XtreamPlayerEngine(
             .setContentType(C.AUDIO_CONTENT_TYPE_MOVIE)
             .build()
 
+        defaultMediaSourceFactory = DefaultMediaSourceFactory(mediaDataSourceFactory, extractorsFactory)
         exoPlayer = ExoPlayer.Builder(appContext, renderersFactory)
             .setTrackSelector(trackSelector)
-            .setMediaSourceFactory(DefaultMediaSourceFactory(mediaDataSourceFactory, extractorsFactory))
+            .setMediaSourceFactory(defaultMediaSourceFactory)
             .setLoadControl(loadControl)
             .setAudioAttributes(audioAttributes, false)
             .setHandleAudioBecomingNoisy(true)
@@ -292,6 +314,36 @@ class XtreamPlayerEngine(
             }
 
             override fun onPlayerError(error: PlaybackException) {
+                val active = _uiState.value.activeSource
+                // MergingMediaSource kills video playback if any external subtitle returns 403/timeout/invalid text.
+                // Retry once without external subtitles before failing the server.
+                if (active != null &&
+                    active.externalSubtitles.isNotEmpty() &&
+                    retriedWithoutSubsSourceId != active.id
+                ) {
+                    retriedWithoutSubsSourceId = active.id
+                    val stripped = active.copy(externalSubtitles = emptyList())
+                    attachedSubUrls = emptySet()
+                    val resumePos = exoPlayer.currentPosition.takeIf { it > 0L } ?: pendingInitialResumeMs
+                    val shouldPlay = exoPlayer.playWhenReady || active.isLocalFile || active.autoPlay
+                    _uiState.update {
+                        it.copy(
+                            activeSource = stripped,
+                            isBuffering = true,
+                            bufferingMessage = "Retrying stream without external subtitles...",
+                            errorMessage = null
+                        )
+                    }
+                    val retrySource = buildMediaSourceForSource(stripped)
+                    exoPlayer.playWhenReady = shouldPlay
+                    if (resumePos > 0L) {
+                        exoPlayer.setMediaSource(retrySource, resumePos)
+                    } else {
+                        exoPlayer.setMediaSource(retrySource)
+                    }
+                    exoPlayer.prepare()
+                    return
+                }
                 val msg = buildFriendlyPlaybackError(error)
                 _uiState.update {
                     it.copy(isBuffering = false, isPlaying = false, errorMessage = msg)
@@ -311,6 +363,7 @@ class XtreamPlayerEngine(
         }
 
         loadedSourceId = source.id
+        retriedWithoutSubsSourceId = null
         userDisabledSubtitlesForSource = false
         autoSelectedVideoSourceId = null
         autoSelectedAudioSourceId = null
@@ -364,14 +417,14 @@ class XtreamPlayerEngine(
         val preparedSource = source.copy(externalSubtitles = mergedSubs)
         val autoplay = source.isLocalFile || source.autoPlay
 
-        val mediaItem = buildMediaItem(preparedSource)
+        val mediaSource = buildMediaSourceForSource(preparedSource)
         if (autoplay) {
             requestAudioFocus()
         }
 
         exoPlayer.playWhenReady = autoplay
         exoPlayer.setPlaybackSpeed(_uiState.value.playbackSpeed)
-        exoPlayer.setMediaItem(mediaItem)
+        exoPlayer.setMediaSource(mediaSource)
         exoPlayer.prepare()
 
         _uiState.update {
@@ -413,6 +466,7 @@ class XtreamPlayerEngine(
 
     fun updateExternalSubtitles(subtitles: List<PlayerSubtitleSource>, forceSelectNew: Boolean = false) {
         val source = _uiState.value.activeSource ?: return
+        if (!forceSelectNew && retriedWithoutSubsSourceId == source.id) return
         val filteredIncoming = subtitles.filter { isLikelyValidSubtitleSource(it) }
         val combined = (source.externalSubtitles + filteredIncoming)
             .filter { isLikelyValidSubtitleSource(it) }
@@ -424,10 +478,14 @@ class XtreamPlayerEngine(
         val updatedSource = source.copy(externalSubtitles = combined)
         _uiState.update { it.copy(activeSource = updatedSource) }
 
+        // Only rebuild/re-prepare when the user explicitly imports a subtitle file.
+        // Background subtitle discoveries must never interrupt active buffering or playback.
+        if (!forceSelectNew) return
+
         val resumePos = exoPlayer.currentPosition.coerceAtLeast(0L)
         val shouldPlay = exoPlayer.playWhenReady
-        val mediaItem = buildMediaItem(updatedSource)
-        exoPlayer.setMediaItem(mediaItem, resumePos)
+        val mediaSource = buildMediaSourceForSource(updatedSource)
+        exoPlayer.setMediaSource(mediaSource, resumePos)
         exoPlayer.playWhenReady = shouldPlay
         exoPlayer.prepare()
     }
@@ -1363,6 +1421,43 @@ class XtreamPlayerEngine(
         )
     }
 
+    private fun buildMediaSourceForSource(source: PlaybackSource): MediaSource {
+        val normalizedMime = normalizeMediaMimeType(source.mimeType, source.streamUrl, source.typeBadge)
+        if (normalizedMime == MimeTypes.APPLICATION_M3U8) {
+            val videoOnlyItem = MediaItem.Builder()
+                .setMediaId(source.id)
+                .setUri(source.streamUrl.trim())
+                .setMimeType(MimeTypes.APPLICATION_M3U8)
+                .build()
+            val hlsSource = hlsMediaSourceFactory.createMediaSource(videoOnlyItem)
+            val subConfigs = buildSubtitleConfigurations(source)
+            if (subConfigs.isEmpty()) return hlsSource
+            val subFactory = SingleSampleMediaSource.Factory(mediaDataSourceFactory)
+            val sources = ArrayList<MediaSource>(subConfigs.size + 1)
+            sources.add(hlsSource)
+            subConfigs.forEach { cfg ->
+                sources.add(subFactory.createMediaSource(cfg, C.TIME_UNSET))
+            }
+            return MergingMediaSource(*sources.toTypedArray())
+        }
+        return defaultMediaSourceFactory.createMediaSource(buildMediaItem(source))
+    }
+
+    private fun buildSubtitleConfigurations(source: PlaybackSource): List<MediaItem.SubtitleConfiguration> {
+        return source.externalSubtitles.mapNotNull { sub ->
+            val subUrl = sub.url.trim()
+            if (subUrl.isBlank()) return@mapNotNull null
+            val subMime = normalizeSubtitleMimeType(sub.mimeType, subUrl)
+            MediaItem.SubtitleConfiguration.Builder(Uri.parse(subUrl))
+                .setId(sub.id)
+                .setMimeType(subMime)
+                .setLanguage(sub.language.takeIf { it.isNotBlank() })
+                .setLabel(sub.label.takeIf { it.isNotBlank() } ?: sub.language)
+                .setSelectionFlags(0)
+                .build()
+        }
+    }
+
     private fun buildMediaItem(source: PlaybackSource): MediaItem {
         val builder = MediaItem.Builder()
             .setMediaId(source.id)
@@ -1445,17 +1540,22 @@ class XtreamPlayerEngine(
     }
 
     private fun buildFriendlyPlaybackError(error: PlaybackException): String {
-        val causeMsg = error.cause?.localizedMessage?.takeIf { it.isNotBlank() }
+        val causeMsg = error.cause?.message?.takeIf { it.isNotBlank() }
+            ?: error.cause?.localizedMessage?.takeIf { it.isNotBlank() }
+        val codeTag = error.errorCodeName
         return when (error.errorCode) {
             PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_FAILED,
             PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_TIMEOUT ->
-                "Network timeout while loading stream. Tap Retry or pick another server."
+                "Network timeout ($codeTag). Tap Retry or pick another server."
             PlaybackException.ERROR_CODE_IO_BAD_HTTP_STATUS ->
-                "Server rejected playback (${causeMsg ?: "HTTP error"}). Try another server."
+                "Server rejected playback (${causeMsg ?: codeTag}). Try another server."
             PlaybackException.ERROR_CODE_PARSING_CONTAINER_UNSUPPORTED,
             PlaybackException.ERROR_CODE_PARSING_MANIFEST_UNSUPPORTED ->
-                "Stream format not supported on this server. Try another server."
-            else -> causeMsg ?: error.localizedMessage ?: "Playback failed. Try another server or tap Retry."
+                "Stream format unsupported (${causeMsg ?: codeTag}). Try another server."
+            else -> listOfNotNull(causeMsg ?: error.localizedMessage, codeTag)
+                .distinct()
+                .joinToString(" • ")
+                .ifBlank { "Playback failed. Try another server or tap Retry." }
         }
     }
 

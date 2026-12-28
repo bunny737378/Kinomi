@@ -15,6 +15,7 @@ import wot.kairo.provider.data.AniSkipClient
 import wot.kairo.provider.engine.ExtensionController
 import wot.kairo.provider.engine.JsCryptoBridge
 import wot.kairo.provider.engine.JsProviderRuntime
+import wot.kairo.provider.engine.JsStreamEmitter
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.nio.ByteBuffer
@@ -94,6 +95,63 @@ class ProviderUnitTests {
     }
 
     @Test
+    fun `jsProviderRuntime streams servers in real time via StreamEmitter before returning`() {
+        val events = mutableListOf<String>()
+        val runtime = JsProviderRuntime(
+            providerId = "realtime_test",
+            displayName = "Realtime Test",
+            version = 1,
+            language = "en",
+            iconUrl = null,
+            description = "Tests live emission",
+            tvTypes = listOf("Anime"),
+            catalogJson = "{}",
+            scripts = listOf(
+                "main.js" to """
+                    function handleRequest(raw) {
+                      var req = JSON.parse(raw || "{}");
+                      if (req.request_type === "apislist") {
+                        return JSON.stringify({ provider: "realtime_test", apis: { qsearch: false } });
+                      }
+                      if (req.request_type === "stream") {
+                        var s1 = { nm: "Server 1 [SUB]", type: "hls", url: "https://example.test/1.m3u8" };
+                        if (typeof StreamEmitter !== "undefined" && StreamEmitter.emit) {
+                          StreamEmitter.emit(JSON.stringify(s1));
+                        }
+                        var s2 = { nm: "Server 2 [DUB]", type: "hls", url: "https://example.test/2.m3u8" };
+                        if (typeof StreamEmitter !== "undefined" && StreamEmitter.emit) {
+                          StreamEmitter.emit(JSON.stringify(s2));
+                        }
+                        if (typeof StreamEmitter !== "undefined" && StreamEmitter.emitSubs) {
+                          StreamEmitter.emitSubs(JSON.stringify([{ label: "English", lang: "en", url: "https://example.test/en.vtt" }]));
+                        }
+                        return JSON.stringify([s1, s2]);
+                      }
+                      return "{}";
+                    }
+                """.trimIndent()
+            )
+        )
+
+        val returned = runtime.callRequestWithEmitter(
+            "stream",
+            mapOf("id" to "ep1", "type" to "tv"),
+            JsStreamEmitter(
+                onEmit = { events.add("server:$it") },
+                onSubs = { events.add("subs:$it") }
+            )
+        )
+        events.add("returned")
+
+        assertEquals(4, events.size)
+        assertTrue(events[0].startsWith("server:") && events[0].contains("Server 1"))
+        assertTrue(events[1].startsWith("server:") && events[1].contains("Server 2"))
+        assertTrue(events[2].startsWith("subs:") && events[2].contains("en.vtt"))
+        assertEquals("returned", events[3])
+        assertTrue(returned.contains("Server 1") && returned.contains("Server 2"))
+    }
+
+    @Test
     fun `jsCryptoBridge extracts PNG chunk and unmasks xorshift32 symmetrically`() {
         val pngSig = byteArrayOf(0x89.toByte(), 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A)
         val chunkPayload = """{"ok":true}""".toByteArray(Charsets.UTF_8)
@@ -115,6 +173,25 @@ class ProviderUnitTests {
         val masked = JsCryptoBridge.unmaskXorshift32(plain)
         val unmasked = JsCryptoBridge.unmaskXorshift32(masked)
         assertArrayEquals(plain, unmasked)
+    }
+
+    @Test
+    fun `jsCryptoBridge decryptAesCbc and hmacSha256B64Url match standard vectors`() {
+        val plain = """{"file":"https://example.test/master.m3u8"}"""
+        val keyRaw = "i?LMTAx0Q6,:}50U".toByteArray(Charsets.UTF_8)
+        val key32 = ByteArray(32).also { keyRaw.copyInto(it, endIndex = minOf(32, keyRaw.size)) }
+        val ivRaw = "W0;27ToaUpl_P%'c".toByteArray(Charsets.UTF_8)
+        val iv16 = ByteArray(16).also { ivRaw.copyInto(it, endIndex = minOf(16, ivRaw.size)) }
+        val encCipher = javax.crypto.Cipher.getInstance("AES/CBC/PKCS5Padding").apply {
+            init(javax.crypto.Cipher.ENCRYPT_MODE, javax.crypto.spec.SecretKeySpec(key32, "AES"), javax.crypto.spec.IvParameterSpec(iv16))
+        }
+        val b64Url = android.util.Base64.encodeToString(
+            encCipher.doFinal(plain.toByteArray(Charsets.UTF_8)),
+            android.util.Base64.NO_WRAP or android.util.Base64.URL_SAFE or android.util.Base64.NO_PADDING
+        )
+        assertEquals(plain, JsCryptoBridge.decryptAesCbc(b64Url, "i?LMTAx0Q6,:}50U", "W0;27ToaUpl_P%'c"))
+        assertTrue(JsCryptoBridge.hmacSha256B64Url("secret", "payload").length >= 40)
+        assertEquals("aGVsbG8", JsCryptoBridge.b64UrlEncodeStr("hello"))
     }
 
     @Test

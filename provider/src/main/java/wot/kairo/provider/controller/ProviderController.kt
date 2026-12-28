@@ -18,7 +18,10 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeoutOrNull
+import wot.kairo.provider.engine.JsStreamEmitter
+import java.util.concurrent.atomic.AtomicInteger
 import okhttp3.OkHttpClient
 import org.json.JSONArray
 import org.json.JSONObject
@@ -706,52 +709,52 @@ object ProviderController {
             ?: meta.url
         val mediaType = if (meta.isMovieLike) "movie" else "tv"
 
-        val raw = withTimeoutOrNull(45_000L) {
-            entry.runtime.callRequest("stream", mapOf("id" to targetId, "type" to mediaType))
-        } ?: return@withContext
-
-        val streamsArr = runCatching { JSONArray(raw) }.getOrNull() ?: return@withContext
         val collectedSubs = Collections.synchronizedList(mutableListOf<SubtitleTrackItem>())
         val seenSubUrls = Collections.synchronizedSet(HashSet<String>())
+        val seenServers = Collections.synchronizedSet(HashSet<String>())
+        val serverCounter = AtomicInteger(0)
 
-        for (i in 0 until streamsArr.length()) {
-            val sObj = streamsArr.optJSONObject(i) ?: continue
+        fun parseSubsArray(arr: JSONArray?, hdrs: Map<String, String>, serverIdx: Int): List<SubtitleTrackItem> {
+            if (arr == null) return emptyList()
+            val added = mutableListOf<SubtitleTrackItem>()
+            for (j in 0 until arr.length()) {
+                val tr = arr.optJSONObject(j) ?: continue
+                val subUrl = tr.optString("url", "").trim()
+                if (subUrl.isBlank()) continue
+                val lang = tr.optString("lang", "en").ifBlank { "en" }
+                val lbl = tr.optString("label", lang).ifBlank { lang }
+                val subItem = SubtitleTrackItem(
+                    id = "sub_${serverIdx}_${j}_${subUrl.hashCode()}",
+                    label = lbl,
+                    language = lang,
+                    url = subUrl,
+                    mimeType = inferSubtitleMimeType(subUrl),
+                    headers = hdrs
+                )
+                added.add(subItem)
+                if (seenSubUrls.add("${subUrl}::$lbl")) {
+                    collectedSubs.add(subItem)
+                }
+            }
+            return added
+        }
+
+        fun parseServerObject(sObj: JSONObject): Pair<StreamServerItem, List<SubtitleTrackItem>>? {
             val streamUrl = sObj.optString("url", "").trim()
-            if (streamUrl.isBlank()) continue
+            if (streamUrl.isBlank()) return null
 
-            val rawName = sObj.optString("nm", "Server ${i + 1}").trim()
+            val idx = serverCounter.getAndIncrement()
+            val rawName = sObj.optString("nm", "Server ${idx + 1}").trim()
             val rawType = sObj.optString("type", "hls").trim().lowercase()
             val hdrs = parseStringMap(sObj.optJSONObject("headers"))
             val audioTag = sObj.optString("audioTag", "").takeIf { it.isNotBlank() }
                 ?: detectAudioTag(rawName)
 
+            val dedupKey = "${streamUrl}::${rawName}::${audioTag.orEmpty()}"
+            if (!seenServers.add(dedupKey)) return null
+
             val extSubsArr = sObj.optJSONObject("subtitles")?.optJSONArray("external")
-            val streamSubs = buildList {
-                if (extSubsArr != null) {
-                    for (j in 0 until extSubsArr.length()) {
-                        val tr = extSubsArr.optJSONObject(j) ?: continue
-                        val subUrl = tr.optString("url", "").trim()
-                        if (subUrl.isBlank()) continue
-                        val lang = tr.optString("lang", "en").ifBlank { "en" }
-                        val lbl = tr.optString("label", lang).ifBlank { lang }
-                        val subItem = SubtitleTrackItem(
-                            id = "sub_${i}_${j}_${subUrl.hashCode()}",
-                            label = lbl,
-                            language = lang,
-                            url = subUrl,
-                            mimeType = inferSubtitleMimeType(subUrl),
-                            headers = hdrs
-                        )
-                        add(subItem)
-                        if (seenSubUrls.add("${subUrl}::$lbl")) {
-                            collectedSubs.add(subItem)
-                        }
-                    }
-                }
-            }
-            if (streamSubs.isNotEmpty()) {
-                onSubtitlesUpdated(collectedSubs.toList())
-            }
+            val streamSubs = parseSubsArray(extSubsArr, hdrs, idx)
 
             val qArr = sObj.optJSONArray("qualities")
             val qualities = buildList {
@@ -786,24 +789,64 @@ object ProviderController {
                 hostInfo
             ).joinToString(" • ").ifBlank { null }
 
-            onServerFound(
-                StreamServerItem(
-                    id = "${i}_${streamUrl.hashCode()}",
-                    name = rawName,
-                    source = entry.shortDisplayName,
-                    url = streamUrl,
-                    qualityLabel = topQuality,
-                    audioTag = audioTag,
-                    typeBadge = typeBadge,
-                    extraInfo = extra,
-                    subtitleCount = streamSubs.size,
-                    headers = hdrs,
-                    mimeType = resolvedMime,
-                    subtitles = streamSubs,
-                    languages = emptyList(),
-                    fullTitle = rawName
-                )
+            val item = StreamServerItem(
+                id = "${idx}_${streamUrl.hashCode()}",
+                name = rawName,
+                source = entry.shortDisplayName,
+                url = streamUrl,
+                qualityLabel = topQuality,
+                audioTag = audioTag,
+                typeBadge = typeBadge,
+                extraInfo = extra,
+                subtitleCount = streamSubs.size,
+                headers = hdrs,
+                mimeType = resolvedMime,
+                subtitles = streamSubs,
+                languages = emptyList(),
+                fullTitle = rawName
             )
+            return item to streamSubs
+        }
+
+        val emitter = JsStreamEmitter(
+            onEmit = { jsonLine ->
+                val obj = runCatching { JSONObject(jsonLine) }.getOrNull() ?: return@JsStreamEmitter
+                val parsed = parseServerObject(obj) ?: return@JsStreamEmitter
+                runBlocking {
+                    if (parsed.second.isNotEmpty()) {
+                        onSubtitlesUpdated(collectedSubs.toList())
+                    }
+                    onServerFound(parsed.first)
+                }
+            },
+            onSubs = { subsJson ->
+                val arr = runCatching { JSONArray(subsJson) }.getOrNull() ?: return@JsStreamEmitter
+                val added = parseSubsArray(arr, emptyMap(), serverCounter.get())
+                if (added.isNotEmpty()) {
+                    runBlocking {
+                        onSubtitlesUpdated(collectedSubs.toList())
+                    }
+                }
+            }
+        )
+
+        val raw = withTimeoutOrNull(60_000L) {
+            entry.runtime.callRequestWithEmitter(
+                "stream",
+                mapOf("id" to targetId, "type" to mediaType),
+                emitter
+            )
+        } ?: return@withContext
+
+        // Fallback/dedup pass for providers that return a JSON array instead of (or in addition to) emitting live
+        val streamsArr = runCatching { JSONArray(raw) }.getOrNull() ?: return@withContext
+        for (i in 0 until streamsArr.length()) {
+            val sObj = streamsArr.optJSONObject(i) ?: continue
+            val parsed = parseServerObject(sObj) ?: continue
+            if (parsed.second.isNotEmpty()) {
+                onSubtitlesUpdated(collectedSubs.toList())
+            }
+            onServerFound(parsed.first)
         }
     }
 

@@ -19,6 +19,7 @@ import javax.crypto.Cipher
 import javax.crypto.KeyAgreement
 import javax.crypto.Mac
 import javax.crypto.spec.GCMParameterSpec
+import javax.crypto.spec.IvParameterSpec
 import javax.crypto.spec.SecretKeySpec
 
 @Keep
@@ -194,6 +195,44 @@ object JsCryptoBridge {
             out[idx] = (out[idx].toInt() xor ((seed ushr 24) and 0xFFL).toInt()).toByte()
         }
         return out
+    }
+
+    @Keep
+    fun decryptAesCbc(b64UrlCipher: String?, keyStr: String?, ivStr: String?): String {
+        if (b64UrlCipher.isNullOrBlank() || keyStr.isNullOrEmpty() || ivStr.isNullOrEmpty()) return ""
+        return runCatching {
+            val cipherBytes = b64UrlDecode(b64UrlCipher.trim())
+            val keyRaw = keyStr.toByteArray(Charsets.UTF_8)
+            val key32 = ByteArray(32)
+            keyRaw.copyInto(key32, endIndex = minOf(32, keyRaw.size))
+            val ivRaw = ivStr.toByteArray(Charsets.UTF_8)
+            val iv16 = ByteArray(16)
+            ivRaw.copyInto(iv16, endIndex = minOf(16, ivRaw.size))
+            val cipher = Cipher.getInstance("AES/CBC/PKCS5Padding")
+            cipher.init(Cipher.DECRYPT_MODE, SecretKeySpec(key32, "AES"), IvParameterSpec(iv16))
+            String(cipher.doFinal(cipherBytes), Charsets.UTF_8)
+        }.onFailure {
+            Log.w(TAG, "decryptAesCbc failed: ${it.message}")
+        }.getOrDefault("")
+    }
+
+    @Keep
+    fun hmacSha256B64Url(secret: String?, data: String?): String {
+        if (secret.isNullOrEmpty() || data == null) return ""
+        return runCatching {
+            val sig = hmacSha256(secret.toByteArray(Charsets.UTF_8), data.toByteArray(Charsets.UTF_8))
+            b64UrlEncode(sig)
+        }.getOrDefault("")
+    }
+
+    @Keep
+    fun b64UrlEncodeStr(text: String?): String {
+        if (text == null) return ""
+        return b64UrlEncode(text.toByteArray(Charsets.UTF_8))
+    }
+
+    internal fun b64UrlEncode(bytes: ByteArray): String {
+        return Base64.encodeToString(bytes, Base64.NO_WRAP or Base64.URL_SAFE or Base64.NO_PADDING)
     }
 
     internal fun b64UrlDecode(s: String): ByteArray {

@@ -61,7 +61,7 @@ jobs:
           echo "Release APK: $APK_PATH"
           echo "Release APK size: ${MB} MB (${BYTES} bytes)"
           echo "size_mb=${MB}" >> "$GITHUB_OUTPUT"
-          cp "$APK_PATH" "Kinomi-v1.0.0-release.apk"
+          cp "$APK_PATH" "Kinomi-v1.0.1-release.apk"
           if [ "$BYTES" -ge 31457280 ]; then
             echo "ERROR: Release APK exceeds 30 MB limit (${MB} MB)!"
             exit 1
@@ -71,19 +71,21 @@ jobs:
       - name: Upload Release APK Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: Kinomi-v1.0.0-release-apk
-          path: Kinomi-v1.0.0-release.apk
+          name: Kinomi-v1.0.1-release-apk
+          path: Kinomi-v1.0.1-release.apk
           retention-days: 30
 
       - name: Publish Latest GitHub Release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v1.0.0
-          name: "Kinomi v1.0.0"
+          tag_name: v1.0.1
+          name: "Kinomi v1.0.1"
           body: |
             Lightweight Kinomi Android streaming app powered by pure Media3 ExoPlayer (HLS, DASH/MPD, MP4, MKV).
             - Release APK Size: **${{ steps.apk.outputs.size_mb }} MB**
+            - Real-time stream server emitter (servers appear one by one as resolved)
+            - Fixed ExoPlayer playback errors, subtitle-crash fallback, and disappearing server failover race
             - Dynamic JS Provider Repo: `https://raw.githubusercontent.com/bunny737378/Kinomi/provider/pro.json`
-            - Includes **AniDap** multi-server anime provider (SUB/DUB/Vidcloud).
-          files: Kinomi-v1.0.0-release.apk
+            - Official Providers: **AniDap**, **Aniyan**, **ToonStream**
+          files: Kinomi-v1.0.1-release.apk
           make_latest: "true"
