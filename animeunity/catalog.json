@@ -1,0 +1,23 @@
+{
+  "Trending": [
+    { "i": "home", "nm": "Latest Episodes" }
+  ],
+  "Recent": [
+    { "i": "latest", "nm": "Latest Additions" }
+  ],
+  "Popular": [
+    { "i": "topday", "nm": "Top Anime Today" }
+  ],
+  "Ongoing": [
+    { "i": "ongoing", "nm": "Currently Airing" }
+  ],
+  "Movies": [
+    { "i": "movies", "nm": "Anime Movies" }
+  ],
+  "TV Series": [
+    { "i": "tv", "nm": "TV Series" }
+  ],
+  "Upcoming": [
+    { "i": "upcoming", "nm": "Coming Soon" }
+  ]
+}
