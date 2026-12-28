@@ -1,0 +1,17 @@
+{
+  "Spotlight": [
+    { "i": "slug-trending", "nm": "Spotlight Anime", "horizontal": true }
+  ],
+  "Trending": [
+    { "i": "trending", "nm": "Trending Now" }
+  ],
+  "Recent": [
+    { "i": "airing", "nm": "Recently Updated" }
+  ],
+  "Popular": [
+    { "i": "popular", "nm": "Popular Anime" }
+  ],
+  "Movies": [
+    { "i": "movies", "nm": "Top Anime Movies" }
+  ]
+}
