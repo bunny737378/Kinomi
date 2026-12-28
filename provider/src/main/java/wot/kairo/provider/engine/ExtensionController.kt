@@ -620,7 +620,7 @@ object ExtensionController {
 
     suspend fun installPlugin(context: Context, plugin: SitePlugin): Result<String> = withContext(Dispatchers.IO) {
         val ctx = context.applicationContext
-        val installKey = "${plugin.repoUrl}::${plugin.internalName}::${plugin.url}"
+        val installKey = "${plugin.repositoryUrl}::${plugin.internalName}::${plugin.url}"
         _installingKeys.value = _installingKeys.value + installKey
         try {
             val manifestResp = KinomiHttp.get(plugin.url, timeoutSec = 20L)
@@ -671,7 +671,7 @@ object ExtensionController {
 
                 val metaObj = JSONObject().apply {
                     put("manifestUrl", plugin.url)
-                    put("repoUrl", plugin.repoUrl)
+                    put("repoUrl", plugin.repositoryUrl)
                     put("iconUrl", resolvedIconUrl ?: "")
                 }
                 File(stageDir, "source_meta.json").writeText(metaObj.toString(), Charsets.UTF_8)
