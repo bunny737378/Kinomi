@@ -1,9 +1,62 @@
 [
   {
+    "rank": 1,
+    "id": "hdplay4u",
+    "internalName": "hdplay4u",
+    "name": "HDPlay4u",
+    "version": 2,
+    "language": "hi",
+    "description": "Multi-audio 5.1 movies & series (Hindi, English, Tamil, Telugu, Malayalam, Kannada & more) with 4 parallel HLS mirrors.",
+    "tvTypes": [
+      "Movie",
+      "TvSeries"
+    ],
+    "icon": "hdplay4u.png",
+    "iconUrl": "https://raw.githubusercontent.com/bunny737378/Kinomi/provider/hdplay4u/hdplay4u.png",
+    "manifest": "https://raw.githubusercontent.com/bunny737378/Kinomi/provider/hdplay4u/manifest.json",
+    "url": "https://raw.githubusercontent.com/bunny737378/Kinomi/provider/hdplay4u/manifest.json"
+  },
+  {
+    "rank": 2,
+    "id": "tmdb",
+    "internalName": "tmdb",
+    "name": "TMDB",
+    "version": 2,
+    "language": "en",
+    "description": "Large keyless movies & TV catalog with parallel multi-server HLS streaming.",
+    "tvTypes": [
+      "Movie",
+      "TvSeries",
+      "Anime",
+      "AnimeMovie"
+    ],
+    "icon": "tmdb.png",
+    "iconUrl": "https://raw.githubusercontent.com/bunny737378/Kinomi/provider/tmdb/tmdb.png",
+    "manifest": "https://raw.githubusercontent.com/bunny737378/Kinomi/provider/tmdb/manifest.json",
+    "url": "https://raw.githubusercontent.com/bunny737378/Kinomi/provider/tmdb/manifest.json"
+  },
+  {
+    "rank": 3,
+    "id": "ee3",
+    "internalName": "ee3",
+    "name": "EE3",
+    "version": 2,
+    "language": "en",
+    "description": "1080p direct MP4 movie library with auto-preparation & multi-language VTT subtitles. Sign in privately in provider settings.",
+    "tvTypes": [
+      "Movie"
+    ],
+    "icon": "ee3.png",
+    "iconUrl": "https://raw.githubusercontent.com/bunny737378/Kinomi/provider/ee3/ee3.png",
+    "manifest": "https://raw.githubusercontent.com/bunny737378/Kinomi/provider/ee3/manifest.json",
+    "url": "https://raw.githubusercontent.com/bunny737378/Kinomi/provider/ee3/manifest.json"
+  },
+  {
+    "rank": 4,
     "id": "anidap",
     "internalName": "anidap",
     "name": "AniDap",
-    "version": 4,
+    "version": 5,
     "language": "en",
     "description": "Fast multi-server anime streaming (SUB/DUB/Vidcloud) with true parallel server loading.",
     "tvTypes": [
@@ -16,10 +69,11 @@
     "url": "https://raw.githubusercontent.com/bunny737378/Kinomi/provider/anidap/manifest.json"
   },
   {
+    "rank": 5,
     "id": "aniyan",
     "internalName": "aniyan",
     "name": "Aniyan",
-    "version": 2,
+    "version": 3,
     "language": "en",
     "description": "Clean anime catalog with parallel SUB & DUB MegaPlay stream loading.",
     "tvTypes": [
@@ -32,12 +86,13 @@
     "url": "https://raw.githubusercontent.com/bunny737378/Kinomi/provider/aniyan/manifest.json"
   },
   {
+    "rank": 6,
     "id": "toonstream",
     "internalName": "toonstream",
     "name": "ToonStream",
-    "version": 2,
-    "language": "en",
-    "description": "Hindi, English, Tamil & Telugu anime & cartoons (Ruby, Vidara, Play, Moly & more) with parallel loading.",
+    "version": 3,
+    "language": "hi",
+    "description": "Hindi, English, Tamil & Telugu anime & cartoons with parallel multi-server loading and dead-mirror filtering.",
     "tvTypes": [
       "Anime",
       "AnimeMovie",
@@ -51,12 +106,13 @@
     "url": "https://raw.githubusercontent.com/bunny737378/Kinomi/provider/toonstream/manifest.json"
   },
   {
+    "rank": 7,
     "id": "animeunity",
     "internalName": "animeunity",
     "name": "AnimeUnity",
-    "version": 3,
+    "version": 4,
     "language": "it",
-    "description": "Italian SUB ITA & ITA-DUB anime catalog with parallel VixCloud ITA/JPN streams.",
+    "description": "Italian SUB ITA & ITA-DUB anime catalog with parallel VixCloud streams.",
     "tvTypes": [
       "Anime",
       "AnimeMovie"
@@ -65,54 +121,5 @@
     "iconUrl": "https://raw.githubusercontent.com/bunny737378/Kinomi/provider/animeunity/animeunity.png",
     "manifest": "https://raw.githubusercontent.com/bunny737378/Kinomi/provider/animeunity/manifest.json",
     "url": "https://raw.githubusercontent.com/bunny737378/Kinomi/provider/animeunity/manifest.json"
-  },
-  {
-    "id": "tmdb",
-    "internalName": "tmdb",
-    "name": "TMDB",
-    "version": 1,
-    "language": "en",
-    "description": "Keyless movies & TV catalog with parallel multi-server HLS streaming (Lyra, VidShared, TodayFiles, Nova, Play4u, XPass).",
-    "tvTypes": [
-      "Movie",
-      "TvSeries",
-      "Anime",
-      "AnimeMovie"
-    ],
-    "icon": "tmdb.png",
-    "iconUrl": "https://raw.githubusercontent.com/bunny737378/Kinomi/provider/tmdb/tmdb.png",
-    "manifest": "https://raw.githubusercontent.com/bunny737378/Kinomi/provider/tmdb/manifest.json",
-    "url": "https://raw.githubusercontent.com/bunny737378/Kinomi/provider/tmdb/manifest.json"
-  },
-  {
-    "id": "ee3",
-    "internalName": "ee3",
-    "name": "EE3",
-    "version": 1,
-    "language": "en",
-    "description": "High-quality 1080p direct MP4 movie catalog with multi-language VTT subtitles. Sign in privately in provider settings.",
-    "tvTypes": [
-      "Movie"
-    ],
-    "icon": "ee3.png",
-    "iconUrl": "https://raw.githubusercontent.com/bunny737378/Kinomi/provider/ee3/ee3.png",
-    "manifest": "https://raw.githubusercontent.com/bunny737378/Kinomi/provider/ee3/manifest.json",
-    "url": "https://raw.githubusercontent.com/bunny737378/Kinomi/provider/ee3/manifest.json"
-  },
-  {
-    "id": "hdplay4u",
-    "internalName": "hdplay4u",
-    "name": "HDPlay4u",
-    "version": 1,
-    "language": "hi",
-    "description": "Multi-audio 5.1 movies & series (Hindi, English, Tamil, Telugu, Malayalam, Kannada & more) with 4 parallel HLS mirrors.",
-    "tvTypes": [
-      "Movie",
-      "TvSeries"
-    ],
-    "icon": "hdplay4u.png",
-    "iconUrl": "https://raw.githubusercontent.com/bunny737378/Kinomi/provider/hdplay4u/hdplay4u.png",
-    "manifest": "https://raw.githubusercontent.com/bunny737378/Kinomi/provider/hdplay4u/manifest.json",
-    "url": "https://raw.githubusercontent.com/bunny737378/Kinomi/provider/hdplay4u/manifest.json"
   }
 ]

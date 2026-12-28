@@ -1,29 +1,93 @@
 {
   "Spotlight": [
-    { "i": "type=movie", "nm": "Trending Movies", "horizontal": true }
+    {
+      "i": "type=movie",
+      "nm": "Trending Movies",
+      "horizontal": true
+    }
   ],
   "Hindi Dubbed": [
-    { "i": "lang=hi", "nm": "Hindi Dubbed" }
+    {
+      "i": "lang=hi",
+      "nm": "Hindi Dubbed"
+    }
   ],
-  "Movies": [
-    { "i": "type=movie", "nm": "Latest Movies" }
+  "Latest Movies": [
+    {
+      "i": "type=movie",
+      "nm": "Latest Movies"
+    }
   ],
-  "Series": [
-    { "i": "type=series", "nm": "Latest Series" }
+  "Latest Series": [
+    {
+      "i": "type=series",
+      "nm": "Latest Series"
+    }
   ],
-  "Hollywood": [
-    { "i": "industry=hollywood", "nm": "Hollywood" }
+  "Action": [
+    {
+      "i": "genre=action",
+      "nm": "Action"
+    }
+  ],
+  "Thriller": [
+    {
+      "i": "genre=thriller",
+      "nm": "Thriller"
+    }
+  ],
+  "Comedy": [
+    {
+      "i": "genre=comedy",
+      "nm": "Comedy"
+    }
+  ],
+  "Horror": [
+    {
+      "i": "genre=horror",
+      "nm": "Horror"
+    }
   ],
   "Bollywood": [
-    { "i": "industry=bollywood", "nm": "Bollywood" }
+    {
+      "i": "industry=bollywood",
+      "nm": "Bollywood"
+    }
+  ],
+  "Hollywood": [
+    {
+      "i": "industry=hollywood",
+      "nm": "Hollywood"
+    }
   ],
   "South Indian": [
-    { "i": "tag=south", "nm": "South Indian" }
+    {
+      "i": "tag=south",
+      "nm": "South Indian"
+    }
+  ],
+  "Tamil": [
+    {
+      "i": "lang=ta",
+      "nm": "Tamil Audio"
+    }
+  ],
+  "Telugu": [
+    {
+      "i": "lang=te",
+      "nm": "Telugu Audio"
+    }
   ],
   "Korean": [
-    { "i": "industry=korean", "nm": "Korean Dramas" }
+    {
+      "i": "industry=korean",
+      "nm": "Korean Dramas"
+    }
   ],
   "Netflix": [
-    { "i": "tag=netflix", "nm": "Netflix" }
+    {
+      "i": "tag=netflix",
+      "nm": "Netflix"
+    }
   ]
 }

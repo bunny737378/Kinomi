@@ -82,8 +82,8 @@ function toTmdbCard(item, forceType, preferHorizontal) {
     Type: mType,
     score: score,
     year: year,
-    hasSub: true,
-    hasDub: true,
+    hasSub: false,
+    hasDub: false,
     isHorizontal: !!preferHorizontal
   };
 }

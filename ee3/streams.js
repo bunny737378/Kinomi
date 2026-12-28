@@ -52,6 +52,75 @@ function ee3BuildSubtitles(tmdbId, subFiles) {
   return out;
 }
 
+function ee3FetchSubtitlesList(tmdbId, initialFiles) {
+  var files = Array.isArray(initialFiles) ? initialFiles.slice() : [];
+  if (!tmdbId) return files;
+  if (files.length === 0) {
+    var fetched = ee3GetJson(EE3_ORIGIN + "/api/subtitles/" + encodeURIComponent(String(tmdbId)), true);
+    if (Array.isArray(fetched) && fetched.length > 0) {
+      files = fetched;
+    } else {
+      // Request subtitles on demand just like the website player does
+      ee3PostJson(EE3_ORIGIN + "/api/subtitles/" + encodeURIComponent(String(tmdbId)) + "/request", {}, "/");
+      var fetched2 = ee3GetJson(EE3_ORIGIN + "/api/subtitles/" + encodeURIComponent(String(tmdbId)), true);
+      if (Array.isArray(fetched2) && fetched2.length > 0) files = fetched2;
+    }
+  }
+  return files;
+}
+
+function ee3EnsureReadyStatus(id, initialStatus) {
+  var st = initialStatus || {};
+  if (st.state === "ready" && st.localUrl) return st;
+
+  var moviePath = "/movies/" + encodeURIComponent(id);
+  var playUrl = EE3_ORIGIN + "/api/movies/" + encodeURIComponent(id) + "/play";
+  var statusUrl = EE3_ORIGIN + "/api/movies/" + encodeURIComponent(id) + "/status";
+
+  // Check if film is permanently unavailable right now
+  if (st.state === "failed" && st.retryable === false) return null;
+
+  // Trigger preparation if not started or retryable failure
+  if (!st.state || st.state === "none" || (st.state === "failed" && st.retryable !== false)) {
+    var retryFlag = st.state === "failed";
+    var pRes = ee3PostJson(playUrl, { retry: retryFlag }, moviePath);
+    if (pRes && pRes.data) {
+      st = pRes.data;
+    }
+    if (st.state === "ready" && st.localUrl) return st;
+    if (st.state === "failed" && st.retryable === false) return null;
+  }
+
+  // Poll /status every 2.5 seconds until ready (up to ~6.5 minutes)
+  var maxPolls = 156;
+  var retriedOnce = (st.state === "failed");
+  for (var i = 0; i < maxPolls; i++) {
+    ee3Sleep(2500);
+    var polled = ee3GetJson(statusUrl, true);
+    if (!polled || typeof polled !== "object") continue;
+    st = polled;
+    if (st.state === "ready" && st.localUrl) return st;
+    if (st.state === "failed") {
+      if (st.retryable === true && !retriedOnce) {
+        retriedOnce = true;
+        var rRes = ee3PostJson(playUrl, { retry: true }, moviePath);
+        if (rRes && rRes.data) st = rRes.data;
+        if (st.state === "ready" && st.localUrl) return st;
+        continue;
+      }
+      return null;
+    }
+    if (st.state === "none") {
+      // Server reset or hasn't started yet; trigger once
+      var p2 = ee3PostJson(playUrl, { retry: false }, moviePath);
+      if (p2 && p2.data) st = p2.data;
+      if (st.state === "ready" && st.localUrl) return st;
+      if (st.state === "failed" && st.retryable === false) return null;
+    }
+  }
+  return null;
+}
+
 function handleStreamServers(req) {
   var id = String(req.id || "").trim();
   if (!id) return [];
@@ -65,18 +134,17 @@ function handleStreamResolve(req) {
   } catch (e) { return []; }
   var id = (desc && desc.id) ? String(desc.id).trim() : String(req.id || "").trim();
   if (!id) return [];
-
   var cookie = ee3GetCookie(false);
   if (!cookie) return [];
 
   var json = ee3GetJson(EE3_ORIGIN + "/movies/" + encodeURIComponent(id) + "/__data.json", true);
   var decoded = ee3DecodePageNode(json, 2);
-  if (!decoded || !decoded.status) return [];
+  if (!decoded) return [];
 
-  var st = decoded.status;
-  if (st.state !== "ready" || !st.localUrl) return [];
+  var st = ee3EnsureReadyStatus(id, decoded.status || {});
+  if (!st || st.state !== "ready" || !st.localUrl) return [];
 
-  // Re-read cookie in case ee3GetJson refreshed it
+  // Re-read cookie in case polling refreshed session
   cookie = ee3GetCookie(false);
   if (!cookie) return [];
 
@@ -89,14 +157,14 @@ function handleStreamResolve(req) {
   var origLang = String(td.original_language || "en").toLowerCase();
   var langLabel = EE3_LANG_NAMES[origLang] || "English";
   var langTag = origLang.toUpperCase();
+  var subFiles = ee3FetchSubtitlesList(tmdbId, decoded.subtitles);
+  var extSubs = ee3BuildSubtitles(tmdbId, subFiles);
 
-  var extSubs = ee3BuildSubtitles(tmdbId, decoded.subtitles);
   var hdrs = {
     "Cookie": cookie,
     "Referer": EE3_ORIGIN + "/movies/" + encodeURIComponent(id),
     "User-Agent": EE3_UA
   };
-
   var out = [];
   ee3EmitLive(out, {
     nm: "Direct " + quality,

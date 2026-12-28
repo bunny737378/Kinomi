@@ -1,17 +1,45 @@
 {
   "Spotlight": [
-    { "i": "slug-trending", "nm": "Spotlight Anime", "horizontal": true }
+    {
+      "i": "slug-trending",
+      "nm": "Trending Anime",
+      "horizontal": true
+    }
   ],
-  "Trending": [
-    { "i": "trending", "nm": "Trending Now" }
-  ],
-  "Recent": [
-    { "i": "airing", "nm": "Recently Updated" }
+  "Recently Updated": [
+    {
+      "i": "airing",
+      "nm": "Latest Episodes"
+    }
   ],
   "Popular": [
-    { "i": "popular", "nm": "Popular Anime" }
+    {
+      "i": "popular",
+      "nm": "Most Popular"
+    }
+  ],
+  "Top Rated": [
+    {
+      "i": "top-rated",
+      "nm": "Top Rated"
+    }
   ],
   "Movies": [
-    { "i": "movies", "nm": "Top Anime Movies" }
+    {
+      "i": "movies",
+      "nm": "Anime Movies"
+    }
+  ],
+  "New Releases": [
+    {
+      "i": "newest",
+      "nm": "New Releases"
+    }
+  ],
+  "Completed": [
+    {
+      "i": "completed",
+      "nm": "Completed Series"
+    }
   ]
 }

@@ -228,7 +228,7 @@ function toEe3Card(item, preferHorizontal) {
     Type: "movie",
     score: score,
     year: year,
-    hasSub: true,
+    hasSub: false,
     hasDub: false,
     isHorizontal: !!preferHorizontal
   };
@@ -240,6 +240,7 @@ function getApisList() {
     apis: {
       qsearch: true,
       parallelStreams: true,
+      resolveTimeoutMs: 420000,
       settings: true,
       searchtext: [{}]
     }
@@ -269,4 +270,47 @@ function handleRequest(reqJsonStr) {
     res = { error: String(e) };
   }
   return JSON.stringify(res);
+}
+
+
+function ee3Sleep(ms) {
+  var delay = parseInt(ms, 10);
+  if (isNaN(delay) || delay <= 0) return;
+  try {
+    if (typeof Utils !== "undefined" && Utils && typeof Utils.sleep === "function") {
+      Utils.sleep(delay);
+      return;
+    }
+  } catch (e) {}
+  var end = Date.now() + delay;
+  while (Date.now() < end) {}
+}
+
+function ee3PostJson(url, bodyObj, refererPath) {
+  var cookie = ee3GetCookie(false);
+  if (!cookie) return { status: 401, data: null };
+  var hdrs = {
+    "User-Agent": EE3_UA,
+    "Accept": "application/json",
+    "Content-Type": "application/json",
+    "Origin": EE3_ORIGIN,
+    "Referer": EE3_ORIGIN + (refererPath || "/"),
+    "Cookie": cookie
+  };
+  var raw = Network.post(url, JSON.stringify(hdrs), bodyObj ? JSON.stringify(bodyObj) : "{}");
+  var resp = {};
+  try { resp = JSON.parse(raw || "{}"); } catch (e) {}
+  if (resp.status === 401 || resp.status === 403) {
+    cookie = ee3GetCookie(true);
+    if (cookie) {
+      hdrs["Cookie"] = cookie;
+      raw = Network.post(url, JSON.stringify(hdrs), bodyObj ? JSON.stringify(bodyObj) : "{}");
+      try { resp = JSON.parse(raw || "{}"); } catch (e) {}
+    }
+  }
+  var parsed = null;
+  if (resp.body) {
+    try { parsed = JSON.parse(resp.body); } catch (e) {}
+  }
+  return { status: resp.status || 0, data: parsed };
 }

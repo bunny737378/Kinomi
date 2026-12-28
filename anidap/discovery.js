@@ -2,7 +2,7 @@ function handleHome(req) {
   var cid = req.id || "trending";
   var pageNum = parseInt(req.page || "1", 10);
   if (isNaN(pageNum) || pageNum < 1) pageNum = 1;
-  var limit = 18;
+  var limit = 30;
   var offset = (pageNum - 1) * limit;
   var isSpotlight = cid === "slug-trending" || cid === "spotlight";
 
@@ -17,8 +17,16 @@ function handleHome(req) {
     } else if (cid === "movies") {
       filter = { formatIn: ["MOVIE"], statusIn: ["FINISHED", "RELEASING"], episodeCountMin: 1, isAdult: false };
       sortField = "AVERAGE_SCORE";
+    } else if (cid === "top-rated") {
+      sortField = "AVERAGE_SCORE";
+    } else if (cid === "completed") {
+      filter = { statusIn: ["FINISHED"], episodeCountMin: 1, isAdult: false };
+      sortField = "POPULARITY";
+    } else if (cid === "newest") {
+      filter = { statusIn: ["RELEASING", "FINISHED"], episodeCountMin: 1, isAdult: false };
+      sortField = "UPDATED_AT";
     } else if (isSpotlight) {
-      limit = 8;
+      limit = 12;
       offset = (pageNum - 1) * limit;
       sortField = "TRENDING";
     }

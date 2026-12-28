@@ -123,7 +123,7 @@ function parseCards(html) {
         Type: "tv",
         year: null,
         score: null,
-        hasSub: true,
+        hasSub: false,
         hasDub: false,
         isHorizontal: false
       };

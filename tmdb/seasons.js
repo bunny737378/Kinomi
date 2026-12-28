@@ -13,8 +13,8 @@ function handleSeasons(req) {
         title: title,
         img: mv ? tmdbBackdrop(mv.backdrop_path || mv.poster_path) : "",
         plot: mv ? String(mv.overview || "") : "",
-        hasSub: true,
-        hasDub: true
+        hasSub: false,
+        hasDub: false
       }]
     };
   }
@@ -43,8 +43,8 @@ function handleSeasons(req) {
         title: prefix + String(ep.name || ("Episode " + eNum)),
         img: ep.still_path ? tmdbPoster(ep.still_path) : (tv ? tmdbBackdrop(tv.backdrop_path) : ""),
         plot: String(ep.overview || ""),
-        hasSub: true,
-        hasDub: true
+        hasSub: false,
+        hasDub: false
       });
       counter++;
     });

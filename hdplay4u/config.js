@@ -141,8 +141,8 @@ function hd4uToCard(item, preferHorizontal) {
     Type: mType,
     score: null,
     year: isNaN(yearNum) ? null : yearNum,
-    hasSub: true,
-    hasDub: hasDub,
+    hasSub: false,
+    hasDub: false,
     isHorizontal: !!preferHorizontal
   };
 }

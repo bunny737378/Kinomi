@@ -23,8 +23,8 @@ function parseEpisodesFromHtml(html) {
       img: imgM ? absUrl(imgM[1], TS_BASE) : "",
       plot: "",
       tags: ["SUB", "DUB"],
-      hasSub: true,
-      hasDub: true,
+      hasSub: false,
+      hasDub: false,
       isFiller: false
     });
   }
@@ -45,8 +45,8 @@ function parseEpisodesFromHtml(html) {
         img: "",
         plot: "",
         tags: [],
-        hasSub: true,
-        hasDub: true,
+        hasSub: false,
+        hasDub: false,
         isFiller: false
       });
     }
@@ -82,8 +82,8 @@ function handleSeasons(req) {
         img: "",
         plot: "",
         tags: ["DUB"],
-        hasSub: true,
-        hasDub: true,
+        hasSub: false,
+        hasDub: false,
         isFiller: false
       }]
     };

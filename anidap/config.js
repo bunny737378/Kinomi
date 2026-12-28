@@ -118,7 +118,7 @@ function toCardItem(node, preferHorizontal) {
     Type: isMovieFormat(node.format) ? "movie" : "tv",
     score: formatScore10(node.averageScore),
     year: typeof node.seasonYear === "number" ? node.seasonYear : null,
-    hasSub: subCnt !== null ? subCnt > 0 : true,
+    hasSub: subCnt !== null && subCnt > 0,
     hasDub: dubCnt !== null ? dubCnt > 0 : false,
     subCount: subCnt,
     dubCount: dubCnt,

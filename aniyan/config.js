@@ -68,7 +68,7 @@ function toCardItem(node, isHorizontal) {
     Type: isMovieType(node.type) ? "movie" : "tv",
     year: yearVal > 1900 ? yearVal : null,
     score: scoreVal,
-    hasSub: subCount > 0 || dubCount === 0,
+    hasSub: subCount > 0,
     hasDub: dubCount > 0,
     subCount: subCount > 0 ? subCount : null,
     dubCount: dubCount > 0 ? dubCount : null,

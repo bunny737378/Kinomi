@@ -1,10 +1,22 @@
 {
   "id": "toonstream",
   "name": "ToonStream",
-  "version": 2,
+  "version": 3,
   "language": "en",
-  "tvTypes": ["Anime", "AnimeMovie", "Cartoon", "TvSeries", "Movie"],
+  "tvTypes": [
+    "Anime",
+    "AnimeMovie",
+    "Cartoon",
+    "TvSeries",
+    "Movie"
+  ],
   "icon": "toonstream.png",
   "catalog": "catalog.json",
-  "scripts": ["config.js", "discovery.js", "meta.js", "seasons.js", "streams.js"]
+  "scripts": [
+    "config.js",
+    "discovery.js",
+    "meta.js",
+    "seasons.js",
+    "streams.js"
+  ]
 }

@@ -1,10 +1,19 @@
 {
   "id": "hdplay4u",
   "name": "HDPlay4u",
-  "version": 1,
+  "version": 2,
   "language": "en",
-  "tvTypes": ["Movie", "TvSeries"],
+  "tvTypes": [
+    "Movie",
+    "TvSeries"
+  ],
   "icon": "hdplay4u.png",
   "catalog": "catalog.json",
-  "scripts": ["config.js", "discovery.js", "meta.js", "seasons.js", "streams.js"]
+  "scripts": [
+    "config.js",
+    "discovery.js",
+    "meta.js",
+    "seasons.js",
+    "streams.js"
+  ]
 }

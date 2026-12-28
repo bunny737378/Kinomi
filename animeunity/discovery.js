@@ -50,8 +50,6 @@ function searchToCard(node) {
       var c = Number(v.episodes_count || 0);
       if (c > epCount) epCount = c;
     });
-  } else {
-    hasSub = true;
   }
 
   var yearVal = Number(node.year || 0);

@@ -67,7 +67,7 @@ function handleSeasons(req) {
       img: "",
       plot: "",
       tags: tags,
-      hasSub: hasSub || !hasDub,
+      hasSub: hasSub,
       hasDub: hasDub,
       isFiller: !!ep.is_filler
     });

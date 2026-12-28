@@ -1,3 +1,20 @@
+
+function anidapVerifyPlaylist(url, streamType, headers) {
+  if (!url) return false;
+  if (streamType !== "hls") return true;
+  try {
+    var r = JSON.parse(Network.get(url, JSON.stringify(headers || EMBED_HEADERS)) || "{}");
+    if (r.status >= 200 && r.status < 300 && String(r.body || "").indexOf("#EXTM3U") !== -1) {
+      return true;
+    }
+    // Accept non-200 only if network layer returned 0 (transient timeout), reject explicit 4xx/5xx dead links
+    if (r.status === 400 || r.status === 403 || r.status === 404 || r.status === 410 || r.status >= 500) {
+      return false;
+    }
+  } catch (e) {}
+  return true;
+}
+
 function normalizeProviderType(key) {
   if (key === "subProviders") return "sub";
   if (key === "dubProviders") return "dub";
@@ -268,6 +285,7 @@ function handleStreamResolve(req) {
     var resolvedUrl = resolveTokenUrl(rawUrl, pid, "master");
     if (!resolvedUrl) return;
     var st = inferStreamType(resolvedUrl, src.type);
+    if (!anidapVerifyPlaylist(resolvedUrl, st, streamHeaders)) return;
     var qs = parsePlaylistQualities(resolvedUrl, st, streamHeaders);
     if (qs.length === 0 && src.quality) qs = [String(src.quality)];
     emitLive(out, {

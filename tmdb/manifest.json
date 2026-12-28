@@ -1,10 +1,21 @@
 {
   "id": "tmdb",
   "name": "TMDB",
-  "version": 1,
+  "version": 2,
   "language": "en",
-  "tvTypes": ["Movie", "TvSeries", "Anime", "AnimeMovie"],
+  "tvTypes": [
+    "Movie",
+    "TvSeries",
+    "Anime",
+    "AnimeMovie"
+  ],
   "icon": "tmdb.png",
   "catalog": "catalog.json",
-  "scripts": ["config.js", "discovery.js", "meta.js", "seasons.js", "streams.js"]
+  "scripts": [
+    "config.js",
+    "discovery.js",
+    "meta.js",
+    "seasons.js",
+    "streams.js"
+  ]
 }

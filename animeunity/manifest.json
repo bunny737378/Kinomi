@@ -1,10 +1,19 @@
 {
   "id": "animeunity",
   "name": "AnimeUnity",
-  "version": 3,
+  "version": 4,
   "language": "it",
-  "tvTypes": ["Anime", "AnimeMovie"],
+  "tvTypes": [
+    "Anime",
+    "AnimeMovie"
+  ],
   "icon": "animeunity.png",
   "catalog": "catalog.json",
-  "scripts": ["config.js", "discovery.js", "meta.js", "seasons.js", "streams.js"]
+  "scripts": [
+    "config.js",
+    "discovery.js",
+    "meta.js",
+    "seasons.js",
+    "streams.js"
+  ]
 }

@@ -1,23 +1,86 @@
 {
   "Trending": [
-    { "i": "home", "nm": "Latest on ToonStream" }
+    {
+      "i": "home",
+      "nm": "Latest on ToonStream"
+    }
   ],
   "Hindi": [
-    { "i": "category/hindi", "nm": "Hindi Dubbed" }
+    {
+      "i": "category/hindi",
+      "nm": "Hindi Dubbed"
+    }
   ],
   "Anime": [
-    { "i": "category/anime", "nm": "Anime Series" }
+    {
+      "i": "category/anime",
+      "nm": "Anime Series"
+    }
   ],
   "Cartoon": [
-    { "i": "category/cartoon", "nm": "Cartoons & Animation" }
+    {
+      "i": "category/cartoon",
+      "nm": "Cartoons & Animation"
+    }
   ],
   "Movies": [
-    { "i": "category/movies", "nm": "Animated Movies" }
+    {
+      "i": "category/movies",
+      "nm": "Animated Movies"
+    }
+  ],
+  "Action": [
+    {
+      "i": "category/action",
+      "nm": "Action"
+    }
+  ],
+  "Adventure": [
+    {
+      "i": "category/adventure",
+      "nm": "Adventure"
+    }
+  ],
+  "Fantasy": [
+    {
+      "i": "category/fantasy",
+      "nm": "Fantasy"
+    }
+  ],
+  "Comedy": [
+    {
+      "i": "category/comedy",
+      "nm": "Comedy"
+    }
+  ],
+  "Crunchyroll": [
+    {
+      "i": "category/crunchyroll",
+      "nm": "Crunchyroll"
+    }
+  ],
+  "Netflix": [
+    {
+      "i": "category/netflix",
+      "nm": "Netflix"
+    }
   ],
   "Tamil": [
-    { "i": "category/tamil", "nm": "Tamil Dubbed" }
+    {
+      "i": "category/tamil",
+      "nm": "Tamil Dubbed"
+    }
   ],
   "Telugu": [
-    { "i": "category/telugu", "nm": "Telugu Dubbed" }
+    {
+      "i": "category/telugu",
+      "nm": "Telugu Dubbed"
+    }
+  ],
+  "English": [
+    {
+      "i": "category/english",
+      "nm": "English"
+    }
   ]
 }

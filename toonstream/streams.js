@@ -1,3 +1,16 @@
+
+function tsVerifyM3u8(url, headers) {
+  if (!url) return false;
+  var resp = httpGetText(url, headers || { "User-Agent": USER_AGENT });
+  if (resp.status >= 200 && resp.status < 300 && String(resp.body || "").indexOf("#EXTM3U") !== -1) {
+    return true;
+  }
+  if (resp.status === 400 || resp.status === 403 || resp.status === 404 || resp.status === 410 || resp.status >= 500) {
+    return false;
+  }
+  return true;
+}
+
 function emitLive(out, obj) {
   out.push(obj);
   try {
@@ -147,7 +160,8 @@ function resolveVidmoly(embedUrl) {
   if (resp.status < 200 || resp.status >= 300 || !resp.body) return null;
   var m = resp.body.replace(/\\\//g, "/").match(/sources\s*:\s*\[\s*\{\s*file\s*:\s*['"]([^'"]+\.m3u8[^'"]*)['"]/i);
   if (!m) return null;
-  var hdrs = { "User-Agent": USER_AGENT, "Referer": "https://vidmoly.net/" };
+  var vmOrigin = embedUrl.indexOf("vidmoly.biz") !== -1 ? "https://vidmoly.biz" : "https://vidmoly.net";
+  var hdrs = { "User-Agent": USER_AGENT, "Origin": vmOrigin, "Referer": vmOrigin + "/" };
   return {
     nm: "Moly [MULTI]",
     type: "hls",
@@ -287,6 +301,7 @@ function handleStreamResolve(req) {
   } catch (e) {}
 
   if (!resolved || !resolved.url) return [];
+  if (resolved.type === "hls" && !tsVerifyM3u8(resolved.url, resolved.headers)) return [];
   var out = [];
   emitLive(out, resolved);
   return out;

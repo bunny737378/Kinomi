@@ -92,8 +92,8 @@ function parseArticles(html) {
       Img: img,
       Type: isMovie ? "movie" : "tv",
       score: scoreVal,
-      hasSub: true,
-      hasDub: true,
+      hasSub: false,
+      hasDub: false,
       isHorizontal: false
     });
   }

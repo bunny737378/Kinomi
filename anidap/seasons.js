@@ -35,7 +35,7 @@ function handleSeasons(req) {
         var epTitle = (titles.en && String(titles.en).trim()) ||
           (e.title && String(e.title).trim()) ||
           ("Episode " + epNum);
-        var hasSub = typeof e.hasSub === "boolean" ? e.hasSub : (epNum <= subCount);
+        var hasSub = typeof e.hasSub === "boolean" ? e.hasSub : (subCount > 0 && epNum <= subCount);
         var hasDub = typeof e.hasDub === "boolean" ? e.hasDub : (epNum <= dubCount);
         var tags = [];
         if (hasSub) tags.push("SUB");
@@ -64,7 +64,7 @@ function handleSeasons(req) {
           img: "",
           plot: "",
           tags: [],
-          hasSub: k <= subCount,
+          hasSub: subCount > 0 && k <= subCount,
           hasDub: k <= dubCount,
           isFiller: false
         });
