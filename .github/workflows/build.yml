@@ -68,9 +68,9 @@ jobs:
           echo "Release APK: $APK_PATH"
           echo "Release APK size: ${MB} MB (${BYTES} bytes)"
           echo "size_mb=${MB}" >> "$GITHUB_OUTPUT"
-          cp "$APK_PATH" "Kinomi-v1.0.3-release.apk"
+          cp "$APK_PATH" "Kinomi-v1.0.4-release.apk"
           echo "=== APK Signing Certificate Fingerprint ==="
-          keytool -printcert -jarfile "Kinomi-v1.0.3-release.apk" | grep -E "Owner:|Valid from:|SHA256:" || true
+          keytool -printcert -jarfile "Kinomi-v1.0.4-release.apk" | grep -E "Owner:|Valid from:|SHA256:" || true
           if [ "$BYTES" -ge 31457280 ]; then
             echo "ERROR: Release APK exceeds 30 MB limit (${MB} MB)!"
             exit 1
@@ -80,22 +80,24 @@ jobs:
       - name: Upload Release APK Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: Kinomi-v1.0.3-release-apk
-          path: Kinomi-v1.0.3-release.apk
+          name: Kinomi-v1.0.4-release-apk
+          path: Kinomi-v1.0.4-release.apk
           retention-days: 30
 
       - name: Publish Latest GitHub Release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v1.0.3
-          name: "Kinomi v1.0.3"
+          tag_name: v1.0.4
+          name: "Kinomi v1.0.4"
           body: |
             Lightweight Kinomi Android streaming app powered by pure Media3 ExoPlayer (HLS, DASH/MPD, MP4, MKV).
             - Release APK Size: **${{ steps.apk.outputs.size_mb }} MB**
+            - **Private On-Device Provider Settings**: enter provider credentials privately inside the app (`Settings` gear icon) — saved only in local device storage, never in the repo
+            - **Direct MP4/MKV MIME Fallback**: extensionless direct streams (such as EE3 `/api/local/<id>`) immediately play with the MP4/MKV extractor
             - **True Parallel Stream Engine**: all servers resolve simultaneously across isolated JS workers so fast servers start playing immediately without waiting on slow ones
             - **Clean Server Naming**: automatically strips redundant provider prefixes from server names
             - **Permanent fixed release signing key** stored in GitHub Actions Secrets — SHA-256 `CC:F4:28:F8:B1:AB:C0:9F:A5:21:3E:58:C5:49:FA:18:14:17:BF:44:EF:56:9B:96:A1:90:49:46:4F:73:9A:D5` (all future updates install in-place without uninstalling!)
             - Dynamic JS Provider Repo: `https://raw.githubusercontent.com/bunny737378/Kinomi/provider/pro.json`
-            - Official Providers: **AniDap** (v4), **Aniyan** (v2), **ToonStream** (v2), **TMDB** (v1)
-          files: Kinomi-v1.0.3-release.apk
+            - Official Providers: **AniDap** (v4), **Aniyan** (v2), **ToonStream** (v2), **AnimeUnity** (v3), **TMDB** (v1), **EE3** (v1)
+          files: Kinomi-v1.0.4-release.apk
           make_latest: "true"
