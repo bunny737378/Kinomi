@@ -1,0 +1,23 @@
+{
+  "Trending": [
+    { "i": "home", "nm": "Latest on ToonStream" }
+  ],
+  "Hindi": [
+    { "i": "category/hindi", "nm": "Hindi Dubbed" }
+  ],
+  "Anime": [
+    { "i": "category/anime", "nm": "Anime Series" }
+  ],
+  "Cartoon": [
+    { "i": "category/cartoon", "nm": "Cartoons & Animation" }
+  ],
+  "Movies": [
+    { "i": "category/movies", "nm": "Animated Movies" }
+  ],
+  "Tamil": [
+    { "i": "category/tamil", "nm": "Tamil Dubbed" }
+  ],
+  "Telugu": [
+    { "i": "category/telugu", "nm": "Telugu Dubbed" }
+  ]
+}

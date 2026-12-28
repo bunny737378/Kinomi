@@ -153,6 +153,14 @@ function handleStreams(req) {
 
   var out = [];
   var anmxCache = null;
+  function emitStreamLive(obj) {
+    out.push(obj);
+    try {
+      if (typeof StreamEmitter !== "undefined" && StreamEmitter && typeof StreamEmitter.emit === "function") {
+        StreamEmitter.emit(JSON.stringify(obj));
+      }
+    } catch (e) {}
+  }
 
   Object.keys(categories).forEach(function(typ) {
     var list = categories[typ] || [];
@@ -193,7 +201,7 @@ function handleStreams(req) {
           filtered.forEach(function(s) {
             var st = inferStreamType(s.src, s.type);
             var qs = parsePlaylistQualities(s.src, st, streamHeaders);
-            out.push({
+            emitStreamLive({
               nm: "AniDap ANMX [" + typ.toUpperCase() + "]" + tip,
               type: st,
               url: s.src,
@@ -244,7 +252,7 @@ function handleStreams(req) {
         var st = inferStreamType(resolvedUrl, src.type);
         var qs = parsePlaylistQualities(resolvedUrl, st, streamHeaders);
         if (qs.length === 0 && src.quality) qs = [String(src.quality)];
-        out.push({
+        emitStreamLive({
           nm: "AniDap " + pid.toUpperCase() + " [" + typ.toUpperCase() + "]" + tip,
           type: st,
           url: resolvedUrl,

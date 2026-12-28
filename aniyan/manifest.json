@@ -1,0 +1,10 @@
+{
+  "id": "aniyan",
+  "name": "Aniyan",
+  "version": 1,
+  "language": "en",
+  "tvTypes": ["Anime", "AnimeMovie"],
+  "icon": "aniyan.png",
+  "catalog": "catalog.json",
+  "scripts": ["config.js", "discovery.js", "meta.js", "seasons.js", "streams.js"]
+}

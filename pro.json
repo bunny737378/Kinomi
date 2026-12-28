@@ -1,8 +1,44 @@
 [
   {
-    "id": "anidap",
     "name": "AniDap",
-    "icon": "https://raw.githubusercontent.com/bunny737378/Kinomi/provider/anidap/anidap.png",
-    "description": "AniDap anime catalog & multi-server streaming (Sub/Dub/Vidcloud)"
+    "internalName": "anidap",
+    "version": 3,
+    "language": "en",
+    "description": "Fast multi-server anime streaming provider (SUB/DUB/Vidcloud) with real-time server loading.",
+    "tvTypes": [
+      "Anime",
+      "AnimeMovie"
+    ],
+    "iconUrl": "https://raw.githubusercontent.com/bunny737378/Kinomi/provider/anidap/anidap.png",
+    "url": "https://raw.githubusercontent.com/bunny737378/Kinomi/provider/anidap/manifest.json"
+  },
+  {
+    "name": "Aniyan",
+    "internalName": "aniyan",
+    "version": 1,
+    "language": "en",
+    "description": "Clean anime catalog with SUB & DUB MegaPlay streams and real-time server discovery.",
+    "tvTypes": [
+      "Anime",
+      "AnimeMovie"
+    ],
+    "iconUrl": "https://raw.githubusercontent.com/bunny737378/Kinomi/provider/aniyan/aniyan.png",
+    "url": "https://raw.githubusercontent.com/bunny737378/Kinomi/provider/aniyan/manifest.json"
+  },
+  {
+    "name": "ToonStream",
+    "internalName": "toonstream",
+    "version": 1,
+    "language": "en",
+    "description": "Hindi, English, Tamil, Telugu anime & cartoons (Ruby, Vidara, Play, Moly) with real-time server loading.",
+    "tvTypes": [
+      "Anime",
+      "AnimeMovie",
+      "Cartoon",
+      "TvSeries",
+      "Movie"
+    ],
+    "iconUrl": "https://raw.githubusercontent.com/bunny737378/Kinomi/provider/toonstream/toonstream.png",
+    "url": "https://raw.githubusercontent.com/bunny737378/Kinomi/provider/toonstream/manifest.json"
   }
 ]
