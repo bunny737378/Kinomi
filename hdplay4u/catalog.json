@@ -1,0 +1,29 @@
+{
+  "Spotlight": [
+    { "i": "type=movie", "nm": "Trending Movies", "horizontal": true }
+  ],
+  "Hindi Dubbed": [
+    { "i": "lang=hi", "nm": "Hindi Dubbed" }
+  ],
+  "Movies": [
+    { "i": "type=movie", "nm": "Latest Movies" }
+  ],
+  "Series": [
+    { "i": "type=series", "nm": "Latest Series" }
+  ],
+  "Hollywood": [
+    { "i": "industry=hollywood", "nm": "Hollywood" }
+  ],
+  "Bollywood": [
+    { "i": "industry=bollywood", "nm": "Bollywood" }
+  ],
+  "South Indian": [
+    { "i": "tag=south", "nm": "South Indian" }
+  ],
+  "Korean": [
+    { "i": "industry=korean", "nm": "Korean Dramas" }
+  ],
+  "Netflix": [
+    { "i": "tag=netflix", "nm": "Netflix" }
+  ]
+}

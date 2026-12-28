@@ -98,5 +98,21 @@
     "iconUrl": "https://raw.githubusercontent.com/bunny737378/Kinomi/provider/ee3/ee3.png",
     "manifest": "https://raw.githubusercontent.com/bunny737378/Kinomi/provider/ee3/manifest.json",
     "url": "https://raw.githubusercontent.com/bunny737378/Kinomi/provider/ee3/manifest.json"
+  },
+  {
+    "id": "hdplay4u",
+    "internalName": "hdplay4u",
+    "name": "HDPlay4u",
+    "version": 1,
+    "language": "hi",
+    "description": "Multi-audio 5.1 movies & series (Hindi, English, Tamil, Telugu, Malayalam, Kannada & more) with 4 parallel HLS mirrors.",
+    "tvTypes": [
+      "Movie",
+      "TvSeries"
+    ],
+    "icon": "hdplay4u.png",
+    "iconUrl": "https://raw.githubusercontent.com/bunny737378/Kinomi/provider/hdplay4u/hdplay4u.png",
+    "manifest": "https://raw.githubusercontent.com/bunny737378/Kinomi/provider/hdplay4u/manifest.json",
+    "url": "https://raw.githubusercontent.com/bunny737378/Kinomi/provider/hdplay4u/manifest.json"
   }
 ]
