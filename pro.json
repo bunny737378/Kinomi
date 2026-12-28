@@ -54,7 +54,7 @@
   "id": "animeunity",
   "internalName": "animeunity",
   "name": "AnimeUnity",
-  "version": 1,
+  "version": 2,
   "language": "it",
   "description": "Italian SUB ITA & ITA-DUB anime catalog with parallel VixCloud ITA/JPN streams.",
   "tvTypes": ["Anime", "AnimeMovie"],
