@@ -191,7 +191,30 @@ class XtreamPlayerEngine(
     }
 
     private val dynamicHeadersRef = AtomicReference<Map<String, String>>(emptyMap())
-    private val okHttpDataSourceFactory = OkHttpDataSource.Factory(okHttpClient).apply {
+    private val playerOkHttpClient: OkHttpClient = okHttpClient.newBuilder()
+        .cache(null)
+        .addInterceptor { chain ->
+            val request = chain.request()
+            val response = chain.proceed(request)
+            if (!response.isSuccessful || response.code == 204 || response.code == 304 || request.method.equals("HEAD", ignoreCase = true)) {
+                return@addInterceptor response
+            }
+            val rawContentType = response.header("Content-Type")
+            if (!DisguisedMediaSniffer.shouldInspectContentType(rawContentType)) {
+                return@addInterceptor response
+            }
+            val peeked = runCatching { response.peekBody(DisguisedMediaSniffer.PEEK_BYTES).bytes() }.getOrNull()
+                ?: return@addInterceptor response
+            val sniffedMime = DisguisedMediaSniffer.sniffMimeType(peeked, peeked.size)
+                ?: return@addInterceptor response
+            response.newBuilder()
+                .header("Content-Type", sniffedMime)
+                .removeHeader("X-Content-Type-Options")
+                .build()
+        }
+        .build()
+
+    private val okHttpDataSourceFactory = OkHttpDataSource.Factory(playerOkHttpClient).apply {
         setUserAgent(DEFAULT_USER_AGENT)
     }
 
@@ -885,6 +908,7 @@ class XtreamPlayerEngine(
                     MPVLib.setOptionString("demuxer-seekable-cache", "yes")
                     MPVLib.setOptionString("cache", "yes")
                     MPVLib.setOptionString("network-timeout", "30")
+                    MPVLib.setOptionString("demuxer-lavf-o", "allowed_extensions=ALL")
                     MPVLib.setOptionString("sub-color", "0/0/0/0")
                     MPVLib.setOptionString("sub-border-color", "0/0/0/0")
                     MPVLib.setOptionString("sub-back-color", "0/0/0/0")

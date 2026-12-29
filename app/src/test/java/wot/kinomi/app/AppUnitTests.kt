@@ -18,6 +18,7 @@ import wot.kinomi.app.download.DownloadProgressTracker
 import wot.kinomi.app.download.DownloadStatus
 import wot.kinomi.app.download.DownloadStore
 import wot.kinomi.app.download.LocalDownloadProxyServer
+import wot.kinomi.player.engine.DisguisedMediaSniffer
 import java.net.HttpURLConnection
 import java.net.URL
 import wot.kinomi.provider.data.MediaCardItem
@@ -233,4 +234,51 @@ class AppUnitTests {
         DownloadStore.delete(context, dlId)
     }
 
+
+    @Test
+    fun `disguisedMediaSniffer detects disguised HLS DASH VTT MPEGTS and MP4 safely`() {
+        // Content types that must be inspected
+        assertTrue(DisguisedMediaSniffer.shouldInspectContentType(null))
+        assertTrue(DisguisedMediaSniffer.shouldInspectContentType(""))
+        assertTrue(DisguisedMediaSniffer.shouldInspectContentType("image/jpeg"))
+        assertTrue(DisguisedMediaSniffer.shouldInspectContentType("image/png; charset=binary"))
+        assertTrue(DisguisedMediaSniffer.shouldInspectContentType("text/css"))
+        assertTrue(DisguisedMediaSniffer.shouldInspectContentType("text/html; charset=utf-8"))
+        assertTrue(DisguisedMediaSniffer.shouldInspectContentType("application/javascript"))
+        assertTrue(DisguisedMediaSniffer.shouldInspectContentType("application/octet-stream"))
+        assertFalse(DisguisedMediaSniffer.shouldInspectContentType("application/vnd.apple.mpegurl"))
+        assertFalse(DisguisedMediaSniffer.shouldInspectContentType("video/mp2t"))
+        assertFalse(DisguisedMediaSniffer.shouldInspectContentType("video/mp4"))
+        assertFalse(DisguisedMediaSniffer.shouldInspectContentType("text/vtt"))
+
+        // HLS playlist with UTF-8 BOM + whitespace
+        val bomHls = byteArrayOf(0xEF.toByte(), 0xBB.toByte(), 0xBF.toByte()) +
+            "  \n#EXTM3U\n#EXT-X-VERSION:3\n".toByteArray(Charsets.UTF_8)
+        assertEquals(DisguisedMediaSniffer.MIME_HLS, DisguisedMediaSniffer.sniffMimeType(bomHls))
+
+        // WebVTT subtitle
+        val vtt = "WEBVTT\n\n00:00:01.000 --> 00:00:02.000\nHello".toByteArray(Charsets.UTF_8)
+        assertEquals(DisguisedMediaSniffer.MIME_VTT, DisguisedMediaSniffer.sniffMimeType(vtt))
+
+        // DASH manifest
+        val mpd = "<?xml version=\"1.0\"?><MPD type=\"static\"></MPD>".toByteArray(Charsets.UTF_8)
+        assertEquals(DisguisedMediaSniffer.MIME_DASH, DisguisedMediaSniffer.sniffMimeType(mpd))
+
+        // MPEG-TS (three consecutive 188-byte aligned 0x47 sync bytes)
+        val ts = ByteArray(188 * 3)
+        ts[0] = 0x47
+        ts[188] = 0x47
+        ts[376] = 0x47
+        assertEquals(DisguisedMediaSniffer.MIME_MPEG_TS, DisguisedMediaSniffer.sniffMimeType(ts))
+
+        // ISO BMFF / fMP4
+        val mp4 = byteArrayOf(0, 0, 0, 24, 'f'.code.toByte(), 't'.code.toByte(), 'y'.code.toByte(), 'p'.code.toByte(), 'i'.code.toByte(), 's'.code.toByte(), 'o'.code.toByte(), 'm'.code.toByte())
+        assertEquals(DisguisedMediaSniffer.MIME_MP4, DisguisedMediaSniffer.sniffMimeType(mp4))
+
+        // Negative cases: real HTML error page and real JPEG header must not be rewritten
+        val html = "<!DOCTYPE html><html><body>Forbidden</body></html>".toByteArray(Charsets.UTF_8)
+        assertNull(DisguisedMediaSniffer.sniffMimeType(html))
+        val jpg = byteArrayOf(0xFF.toByte(), 0xD8.toByte(), 0xFF.toByte(), 0xE0.toByte(), 0, 16, 'J'.code.toByte(), 'F'.code.toByte(), 'I'.code.toByte(), 'F'.code.toByte(), 0, 1)
+        assertNull(DisguisedMediaSniffer.sniffMimeType(jpg))
+    }
 }
