@@ -520,7 +520,7 @@ class AnimeUnityProvider : MainAPI() {
         val seenUrls = HashSet<String>()
         var foundAny = false
 
-        langVideos.entries.amap { (langKey, vid) ->
+        langVideos.toList().amap { (langKey, vid) ->
             val watchPath = if (slug.isNotBlank()) "/anime/$animeId-$slug/$vid" else "/anime/$animeId/$vid"
             val pageHtml = runCatching {
                 val resp = app.get("$mainUrl$watchPath", headers = HTML_HEADERS, timeout = 20L)
