@@ -614,7 +614,6 @@ internal fun InstalledExtensionFlatRow(
 }
 
 @Composable
-@Composable
 internal fun CachedIconTile(
     cachedPath: String?,
     remoteUrl: String?,

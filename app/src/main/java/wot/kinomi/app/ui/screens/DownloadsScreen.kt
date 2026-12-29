@@ -1,5 +1,6 @@
 package wot.kinomi.app.ui.screens
 
+import java.io.File
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box

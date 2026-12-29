@@ -159,7 +159,7 @@ fun ProvidersScreen(
                             res.addedChildRepos > 0 ->
                                 "Added ${res.repository.name} (+${res.addedChildRepos} repositories)"
                             else ->
-                                "Added "${res.repository.name}" (${res.plugins.size} extensions)"
+                                "Added \"${res.repository.name}\" (${res.plugins.size} extensions)"
                         }
                         AppToastManager.showSuccess(message)
                     }
@@ -176,7 +176,7 @@ fun ProvidersScreen(
                     }
                 }
             }.onFailure { err ->
-                AppToastManager.showError(err.message ?: "Failed to load "$raw"")
+                AppToastManager.showError(err.message ?: "Failed to load \"$raw\"")
             }
         }
     }
@@ -350,7 +350,7 @@ fun ProvidersScreen(
                         Icon(AppIcons.Search, null, tint = AppColors.TextMuted, modifier = Modifier.size(40.dp))
                         Spacer(modifier = Modifier.height(10.dp))
                         Text(
-                            text = "No matching extensions for "${universalSearchQuery.trim()}"",
+                            text = "No matching extensions for \"${universalSearchQuery.trim()}\"",
                             color = AppColors.TextSecondary,
                             fontSize = 14.sp,
                             textAlign = TextAlign.Center
@@ -586,7 +586,7 @@ fun ProvidersScreen(
             titleContentColor = AppColors.TextPrimary,
             textContentColor = AppColors.TextSecondary,
             title = { Text("Remove Repository?", fontWeight = FontWeight.Bold) },
-            text = { Text("Remove "${repo.name}" and delete extensions downloaded from it?") },
+            text = { Text("Remove \"${repo.name}\" and delete extensions downloaded from it?") },
             confirmButton = {
                 TextButton(
                     onClick = {
@@ -595,7 +595,7 @@ fun ProvidersScreen(
                         if (expandedRepoUrl == target.url) expandedRepoUrl = null
                         scope.launch {
                             ProviderController.removeRepository(context, target.url)
-                            AppToastManager.showSuccess("Removed "${target.name}"")
+                            AppToastManager.showSuccess("Removed \"${target.name}\"")
                         }
                     }
                 ) {
