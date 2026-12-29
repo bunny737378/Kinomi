@@ -558,6 +558,25 @@ fun ProvidersScreen(
                                 }
                             },
                             onDelete = { repoPendingDelete = repo },
+                            onInstallAll = {
+                                scope.launch {
+                                    val res = ProviderController.installAllPluginsInRepo(context, repo.url)
+                                    res.onSuccess { batch ->
+                                        when {
+                                            batch.totalTargeted == 0 ->
+                                                AppToastManager.showSuccess("All extensions in ${repo.name} are already installed")
+                                            batch.addedRepos > 0 ->
+                                                AppToastManager.showSuccess("Synced ${batch.addedRepos} repositories")
+                                            batch.failedCount > 0 ->
+                                                AppToastManager.showSuccess("Installed ${batch.installedCount}/${batch.totalTargeted} extensions (${batch.failedCount} failed)")
+                                            else ->
+                                                AppToastManager.showSuccess("Installed ${batch.installedCount} extensions from ${repo.name}")
+                                        }
+                                    }.onFailure { err ->
+                                        AppToastManager.showError(err.message ?: "Batch install failed")
+                                    }
+                                }
+                            },
                             onInstall = { plugin ->
                                 scope.launch {
                                     val res = ProviderController.installPlugin(context, plugin)

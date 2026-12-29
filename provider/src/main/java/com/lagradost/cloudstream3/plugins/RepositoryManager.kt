@@ -138,7 +138,7 @@ object RepositoryManager {
             fixedUrl.replace("^(cloudstreamrepo://)|(https://cs\\.repo/\\??)".toRegex(), "").let {
                 return@let if (!it.contains("^https?://".toRegex()))
                     "https://${it}"
-                else fixedUrl
+                else it
             }
         } else if (fixedUrl.matches("^[a-zA-Z0-9!_-]+$".toRegex())) {
             safeAsync {
@@ -159,7 +159,11 @@ object RepositoryManager {
         } else null
     }
 
-    suspend fun parseRepository(url: String, forceRefresh: Boolean = false): Repository? {
+    /** Exact 1-arg upstream JVM signature required by compiled .cs3 plugins such as MegaProvider. */
+    suspend fun parseRepository(url: String): Repository? =
+        parseRepository(url, forceRefresh = false)
+
+    suspend fun parseRepository(url: String, forceRefresh: Boolean): Repository? {
         return safeAsync {
             app.get(
                 convertRawGitUrl(url),
@@ -182,15 +186,19 @@ object RepositoryManager {
         }
     }
 
+    /** Exact 1-arg upstream JVM signature required by compiled .cs3 plugins. */
+    suspend fun getRepoPlugins(repositoryData: RepositoryData): List<PluginWrapper>? =
+        getRepoPlugins(repositoryData, forceRefresh = false)
+
     /**
      * Gets all plugins from repositories and pairs them with the repository url
      */
     suspend fun getRepoPlugins(
         repositoryData: RepositoryData,
-        forceRefresh: Boolean = false
+        forceRefresh: Boolean
     ): List<PluginWrapper>? {
         val repo = parseRepository(repositoryData.url, forceRefresh = forceRefresh) ?: return null
-        val list = repo.pluginLists.map { url ->
+        val list = repo.pluginLists.amap { url ->
             parsePlugins(url, forceRefresh = forceRefresh).map {
                 PluginWrapper(repo, repositoryData, it)
             }
@@ -198,12 +206,20 @@ object RepositoryManager {
         return list
     }
 
+    /** Exact 4-arg upstream JVM signature required by compiled .cs3 plugins. */
+    suspend fun downloadPluginToFile(
+        context: Context,
+        pluginUrl: String,
+        file: File,
+        expectedFileHash: String?
+    ): File? = downloadPluginToFile(context, pluginUrl, file, expectedFileHash, null)
+
     suspend fun downloadPluginToFile(
         context: Context,
         pluginUrl: String,
         file: File,
         expectedFileHash: String?,
-        onProgress: ((Float) -> Unit)? = null
+        onProgress: ((Float) -> Unit)?
     ): File? {
         return safeAsync {
             val parentDir = file.parentFile ?: return@safeAsync null

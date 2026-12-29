@@ -11,6 +11,10 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import wot.kinomi.provider.controller.ProviderController
 import wot.kinomi.provider.data.AniSkipClient
+import com.lagradost.cloudstream3.plugins.PluginData
+import com.lagradost.cloudstream3.plugins.RepositoryManager
+import com.lagradost.cloudstream3.ui.settings.extensions.RepositoryData
+import kotlinx.coroutines.runBlocking
 import wot.kinomi.provider.engine.ExtensionController
 import java.io.File
 
@@ -136,5 +140,49 @@ class ProviderUnitTests {
         assertTrue(journalFile.exists())
         assertTrue(pluginIcon.exists())
         assertTrue(downloadedPoster.exists())
+    }
+
+    @Test
+    fun `parseReposDbUrls extracts both object entries and plain string repo urls`() {
+        val mixedJson = """
+            [
+              {"url": "https://raw.githubusercontent.com/recloudstream/extensions/master/repo.json", "verified": true},
+              "https://raw.githubusercontent.com/self-similarity/MegaRepo/builds/repo.json",
+              "https://raw.githubusercontent.com/phisher98/cloudstream-extensions-phisher/refs/heads/builds/repo.json",
+              {"url": ""},
+              ""
+            ]
+        """.trimIndent()
+        val urls = ExtensionController.parseReposDbUrls(mixedJson)
+        assertEquals(
+            listOf(
+                "https://raw.githubusercontent.com/recloudstream/extensions/master/repo.json",
+                "https://raw.githubusercontent.com/self-similarity/MegaRepo/builds/repo.json",
+                "https://raw.githubusercontent.com/phisher98/cloudstream-extensions-phisher/refs/heads/builds/repo.json"
+            ),
+            urls
+        )
+    }
+
+    @Test
+    fun `cloudstream compatibility constructors and repo url parsing match upstream contracts`() = runBlocking {
+        val r2 = RepositoryData("RepoTwo", "https://example.com/r2.json")
+        val r3 = RepositoryData("https://example.com/icon.png", "RepoThree", "https://example.com/r3.json")
+        val r4 = RepositoryData(null, "RepoFour", "https://example.com/r4.json", "Desc")
+        assertEquals("RepoTwo", r2.name)
+        assertEquals("https://example.com/icon.png", r3.iconUrl)
+        assertEquals("Desc", r4.description)
+
+        val pData = PluginData("MegaProvider", "https://example.com/MegaProvider.cs3", true, "/tmp/mega.cs3", 2)
+        assertEquals("MegaProvider", pData.toSitePlugin().internalName)
+
+        assertEquals(
+            "https://example.com/repo.json",
+            RepositoryManager.parseRepoUrl("https://cs.repo/?https://example.com/repo.json")
+        )
+        assertEquals(
+            "https://example.com/repo.json",
+            RepositoryManager.parseRepoUrl("cloudstreamrepo://example.com/repo.json")
+        )
     }
 }

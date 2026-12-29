@@ -12,6 +12,7 @@ import com.lagradost.cloudstream3.CloudStreamApp.Companion.setKey
 import com.lagradost.cloudstream3.CommonActivity
 import com.lagradost.cloudstream3.MainAPI
 import com.lagradost.cloudstream3.MainActivity
+import com.lagradost.cloudstream3.PROVIDER_STATUS_OK
 import com.lagradost.cloudstream3.utils.AppUtils.parseJson
 import com.lagradost.cloudstream3.utils.extractorApis
 import dalvik.system.PathClassLoader
@@ -36,7 +37,33 @@ data class PluginData(
     @JsonProperty("filePath") @SerialName("filePath") val filePath: String,
     @JsonProperty("version") @SerialName("version") val version: Int,
     @JsonProperty("iconUrl") @SerialName("iconUrl") val iconUrl: String? = null,
-)
+) {
+    /** Exact 5-arg upstream constructor required by compiled CloudStream .cs3 plugins. */
+    constructor(
+        internalName: String,
+        url: String?,
+        isOnline: Boolean,
+        filePath: String,
+        version: Int,
+    ) : this(internalName, url, isOnline, filePath, version, null)
+
+    fun toSitePlugin(): SitePlugin = SitePlugin(
+        url = this.filePath,
+        status = PROVIDER_STATUS_OK,
+        version = maxOf(1, version),
+        apiVersion = 1,
+        name = internalName,
+        internalName = internalName,
+        authors = emptyList(),
+        description = File(this.filePath).name,
+        repositoryUrl = null,
+        tvTypes = null,
+        language = null,
+        iconUrl = iconUrl,
+        fileSize = File(this.filePath).length(),
+        fileHash = null
+    )
+}
 
 /**
  * Hikari-grade CloudStream .cs3 extension loader:
@@ -51,8 +78,10 @@ object PluginManager {
     private const val TAG = "PluginManager"
     private val dataLock = Mutex()
     private val loadLock = Mutex()
+    val lock: Mutex get() = loadLock
     val plugins = ConcurrentHashMap<String, BasePlugin>()
     val urlPlugins = ConcurrentHashMap<String, BasePlugin>()
+    private val classLoaders = ConcurrentHashMap<PathClassLoader, BasePlugin>()
 
     @Volatile
     var currentlyLoading: String? = null
@@ -182,8 +211,52 @@ object PluginManager {
         }
     }
 
-    internal suspend fun loadPlugin(context: Context, file: File, data: PluginData): Boolean = loadLock.withLock {
+    suspend fun loadPlugin(context: Context, file: File, data: PluginData): Boolean = loadLock.withLock {
         loadPluginUnlocked(context, file, data)
+    }
+
+    suspend fun downloadPlugin(
+        activity: Activity,
+        pluginUrl: String,
+        pluginHash: String?,
+        internalName: String,
+        repositoryUrl: String,
+        loadPlugin: Boolean
+    ): Boolean {
+        val file = getPluginPath(activity, internalName, repositoryUrl)
+        return downloadPlugin(activity, pluginUrl, pluginHash, internalName, file, loadPlugin)
+    }
+
+    suspend fun downloadPlugin(
+        activity: Activity,
+        pluginUrl: String,
+        pluginHash: String?,
+        internalName: String,
+        file: File,
+        loadPlugin: Boolean
+    ): Boolean {
+        return try {
+            val newFile = RepositoryManager.downloadPluginToFile(activity, pluginUrl, file, pluginHash) ?: return false
+            val data = PluginData(
+                internalName = internalName,
+                url = pluginUrl,
+                isOnline = true,
+                filePath = newFile.absolutePath,
+                version = PLUGIN_VERSION_NOT_SET
+            )
+            if (loadPlugin) {
+                unloadPlugin(file.absolutePath)
+                loadPlugin(activity, newFile, data)
+            } else {
+                save(data)
+                true
+            }
+        } catch (ce: kotlinx.coroutines.CancellationException) {
+            throw ce
+        } catch (e: Throwable) {
+            Log.e(TAG, "downloadPlugin failed for $internalName", e)
+            false
+        }
     }
 
     internal suspend fun hotSwapPlugin(
@@ -297,6 +370,7 @@ object PluginManager {
 
             // Register first so unload can roll back partial registration on failure.
             plugins[path] = instance
+            classLoaders[loader] = instance
             urlPlugins[data.url ?: path] = instance
 
             try {
@@ -360,6 +434,7 @@ object PluginManager {
         APIHolder.apis.filter { it.sourcePlugin == absolutePath }.forEach(APIHolder::removePluginMapping)
         APIHolder.allProviders.withLock { APIHolder.allProviders.removeAll { it.sourcePlugin == absolutePath } }
         extractorApis.withLock { extractorApis.removeAll { it.sourcePlugin == absolutePath } }
+        classLoaders.entries.removeAll { it.value === instance }
         urlPlugins.entries.removeAll { it.value === instance }
     }
 

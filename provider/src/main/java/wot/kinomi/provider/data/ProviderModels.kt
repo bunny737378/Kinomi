@@ -61,6 +61,13 @@ sealed class AddSourceOutcome {
     ) : AddSourceOutcome()
 }
 
+data class BatchInstallOutcome(
+    val installedCount: Int,
+    val failedCount: Int,
+    val totalTargeted: Int,
+    val addedRepos: Int = 0
+)
+
 data class HomeLoadResult(
     val featuredItems: List<MediaCardItem>,
     val sections: List<HomeSection>,

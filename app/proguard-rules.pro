@@ -1,5 +1,7 @@
 # Keep Kotlin metadata, reflection, and serialization runtime
 -keepattributes Signature,*Annotation*,EnclosingMethod,InnerClasses,Exceptions,SourceFile,LineNumberTable
+-keep class kotlin.** { *; }
+-keep class kotlin.jvm.internal.** { *; }
 -keep class kotlin.Metadata { *; }
 -keepclassmembers class * {
     @kotlinx.serialization.Serializable <fields>;

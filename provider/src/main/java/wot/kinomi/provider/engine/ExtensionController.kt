@@ -105,6 +105,13 @@ sealed class AddSourceResult {
     ) : AddSourceResult()
 }
 
+data class BatchInstallResult(
+    val installedCount: Int,
+    val failedCount: Int,
+    val totalTargeted: Int,
+    val addedRepos: Int = 0
+)
+
 data class InstalledExtensionInfo(
     val pluginData: PluginData,
     val sourceLabel: String,
@@ -610,7 +617,7 @@ object ExtensionController {
                 val isMega = pluginName.contains("MegaProvider", ignoreCase = true) ||
                     pluginName.contains("MegaRepo", ignoreCase = true) ||
                     cs3Url.contains("MegaProvider", ignoreCase = true)
-                if (isMega && RepositoryManager.getRepositories().size <= reposBefore.size) {
+                if (isMega && (RepositoryManager.getRepositories().map { it.url }.toSet() - reposBefore).size < 5) {
                     syncMegaReposDbFallback()
                 }
                 refreshRuntimeState()
@@ -642,18 +649,19 @@ object ExtensionController {
         }
 
     private suspend fun waitForAsyncRepoSync(initialRepoCount: Int) {
-        delay(500)
         var lastCount = RepositoryManager.getRepositories().size
-        if (lastCount == initialRepoCount) {
-            delay(1200)
-            lastCount = RepositoryManager.getRepositories().size
-        }
-        if (lastCount > initialRepoCount) {
-            repeat(8) {
-                delay(650)
-                val nowCount = RepositoryManager.getRepositories().size
-                if (nowCount == lastCount) return
+        var stableTicks = 0
+        repeat(16) { tick ->
+            delay(450)
+            val nowCount = RepositoryManager.getRepositories().size
+            if (nowCount > lastCount) {
                 lastCount = nowCount
+                stableTicks = 0
+            } else if (nowCount > initialRepoCount) {
+                stableTicks++
+                if (stableTicks >= 3) return
+            } else if (tick >= 4 && nowCount <= initialRepoCount) {
+                return
             }
         }
     }
@@ -710,8 +718,11 @@ object ExtensionController {
                     val isReposDb = runCatching {
                         val arr = JSONArray(rawText)
                         if (arr.length() > 0) {
-                            val first = arr.optJSONObject(0)
-                            first != null && first.has("url") && !first.has("internalName") && !first.has("apiVersion")
+                            val firstObj = arr.optJSONObject(0)
+                            val firstStr = if (firstObj == null) arr.optString(0, "").trim() else ""
+                            (firstObj != null && firstObj.has("url") && !firstObj.has("internalName") && !firstObj.has("apiVersion")) ||
+                                firstStr.startsWith("http://", ignoreCase = true) ||
+                                firstStr.startsWith("https://", ignoreCase = true)
                         } else false
                     }.getOrDefault(false)
 
@@ -794,7 +805,9 @@ object ExtensionController {
                     if (installRes.isSuccess) {
                         metaSynced = true
                     }
-                    if (RepositoryManager.getRepositories().size <= reposBefore.size) {
+                    // Ensure all repos from cs-repos db are imported cleanly if MegaProvider only partially synced or timed out
+                    val asyncAdded = (RepositoryManager.getRepositories().map { it.url }.toSet() - reposBefore).size
+                    if (asyncAdded < 5) {
                         val fallbackAdded = syncMegaReposDbFallback()
                         if (fallbackAdded > 0) {
                             addedChildren += fallbackAdded
@@ -842,24 +855,41 @@ object ExtensionController {
         return 0
     }
 
-    private suspend fun importReposDbArray(rawJsonArray: String): Int {
-        val urls = runCatching {
+    /** Parses both object entries (`{"url": "..."}`) and plain string URLs in CloudStream `repos-db.json`. */
+    fun parseReposDbUrls(rawJsonArray: String): List<String> {
+        return runCatching {
             val arr = JSONArray(rawJsonArray)
             buildList {
                 for (i in 0 until arr.length()) {
-                    val obj = arr.optJSONObject(i) ?: continue
-                    val u = obj.optString("url", "").trim()
-                    if (u.isNotBlank()) add(u)
+                    val obj = arr.optJSONObject(i)
+                    val url = if (obj != null) {
+                        obj.optString("url", "").trim()
+                    } else {
+                        val raw = arr.opt(i)
+                        if (raw is String) raw.trim() else ""
+                    }
+                    if (url.isNotBlank() && !contains(url)) add(url)
                 }
             }
         }.getOrDefault(emptyList())
+    }
+
+    private suspend fun importReposDbArray(rawJsonArray: String): Int {
+        val urls = parseReposDbUrls(rawJsonArray)
         return importChildRepoUrls(urls)
     }
 
     private suspend fun importChildRepoUrls(rawUrls: List<String>): Int {
         if (rawUrls.isEmpty()) return 0
+        val existingUrls = RepositoryManager.getRepositories()
+            .map { normalizePluginUrl(it.url) }
+            .toHashSet()
+        val pending = rawUrls.distinct().filter { raw ->
+            normalizePluginUrl(normalizeGithubBlobUrl(raw)) !in existingUrls
+        }
+        if (pending.isEmpty()) return 0
         var added = 0
-        for (chunk in rawUrls.distinct().chunked(6)) {
+        for (chunk in pending.chunked(8)) {
             val count = coroutineScope {
                 chunk.map { childUrl ->
                     async(Dispatchers.IO) {
@@ -939,50 +969,59 @@ object ExtensionController {
         repo: Repository,
         forceRefresh: Boolean = false
     ): Pair<List<SitePlugin>, Int> {
-        val list = mutableListOf<SitePlugin>()
+        val list = java.util.Collections.synchronizedList(mutableListOf<SitePlugin>())
         var nestedReposAdded = 0
-        for (pluginListUrl in repo.pluginLists.take(25)) {
-            try {
-                val respText = app.get(
-                    url = RepositoryManager.convertRawGitUrl(pluginListUrl),
-                    cacheTime = if (forceRefresh) 0 else 5,
-                    cacheUnit = TimeUnit.MINUTES
-                ).text.trim()
+        for (chunk in repo.pluginLists.take(100).chunked(5)) {
+            val chunkNested = coroutineScope {
+                chunk.map { pluginListUrl ->
+                    async(Dispatchers.IO) {
+                        var added = 0
+                        try {
+                            val respText = app.get(
+                                url = RepositoryManager.convertRawGitUrl(pluginListUrl),
+                                cacheTime = if (forceRefresh) 0 else 5,
+                                cacheUnit = TimeUnit.MINUTES
+                            ).text.trim()
 
-                if (respText.startsWith("[")) {
-                    val parsed = AppUtils.parseJson<Array<SitePlugin>>(respText)
-                    list.addAll(parsed)
-                } else if (respText.startsWith("{")) {
-                    val nestedRepo = runCatching { AppUtils.parseJson<Repository>(respText) }.getOrNull()
-                    if (nestedRepo != null && nestedRepo.pluginLists.isNotEmpty()) {
-                        RepositoryManager.addRepository(
-                            RepositoryData(
-                                iconUrl = nestedRepo.iconUrl,
-                                name = nestedRepo.name.ifBlank { hostLabel(pluginListUrl) },
-                                url = pluginListUrl,
-                                description = nestedRepo.description
-                            )
-                        )
-                        nestedReposAdded++
-                        for (subUrl in nestedRepo.pluginLists.take(8)) {
-                            runCatching {
-                                val subPlugins = app.get(
-                                    url = RepositoryManager.convertRawGitUrl(subUrl),
-                                    cacheTime = if (forceRefresh) 0 else 5,
-                                    cacheUnit = TimeUnit.MINUTES
-                                ).parsed<Array<SitePlugin>>()
-                                list.addAll(subPlugins)
+                            if (respText.startsWith("[")) {
+                                val parsed = AppUtils.parseJson<Array<SitePlugin>>(respText)
+                                list.addAll(parsed)
+                            } else if (respText.startsWith("{")) {
+                                val nestedRepo = runCatching { AppUtils.parseJson<Repository>(respText) }.getOrNull()
+                                if (nestedRepo != null && nestedRepo.pluginLists.isNotEmpty()) {
+                                    RepositoryManager.addRepository(
+                                        RepositoryData(
+                                            iconUrl = nestedRepo.iconUrl,
+                                            name = nestedRepo.name.ifBlank { hostLabel(pluginListUrl) },
+                                            url = pluginListUrl,
+                                            description = nestedRepo.description
+                                        )
+                                    )
+                                    added++
+                                    for (subUrl in nestedRepo.pluginLists.take(12)) {
+                                        runCatching {
+                                            val subPlugins = app.get(
+                                                url = RepositoryManager.convertRawGitUrl(subUrl),
+                                                cacheTime = if (forceRefresh) 0 else 5,
+                                                cacheUnit = TimeUnit.MINUTES
+                                            ).parsed<Array<SitePlugin>>()
+                                            list.addAll(subPlugins)
+                                        }
+                                    }
+                                }
                             }
+                        } catch (ce: CancellationException) {
+                            throw ce
+                        } catch (t: Throwable) {
+                            Log.w(TAG, "Failed parsing pluginList $pluginListUrl for ${repoData.name}", t)
                         }
+                        added
                     }
-                }
-            } catch (ce: CancellationException) {
-                throw ce
-            } catch (t: Throwable) {
-                Log.w(TAG, "Failed parsing pluginList $pluginListUrl for ${repoData.name}", t)
+                }.awaitAll().sum()
             }
+            nestedReposAdded += chunkNested
         }
-        return list.distinctBy { "${it.internalName}_${it.url}" } to nestedReposAdded
+        return list.toList().distinctBy { "${it.internalName}_${it.url}" } to nestedReposAdded
     }
 
     suspend fun installPlugin(
@@ -1046,7 +1085,7 @@ object ExtensionController {
 
             if (isMetaRepoLoaderPlugin(plugin)) {
                 waitForAsyncRepoSync(reposBefore.size)
-                if (RepositoryManager.getRepositories().size <= reposBefore.size) {
+                if ((RepositoryManager.getRepositories().map { it.url }.toSet() - reposBefore).size < 5) {
                     syncMegaReposDbFallback()
                 }
             } else {
@@ -1077,6 +1116,62 @@ object ExtensionController {
             Result.failure(t)
         } finally {
             _installingKeys.update { it - installKey }
+        }
+    }
+
+    suspend fun installAllPluginsInRepo(
+        context: Context,
+        repoUrl: String
+    ): Result<BatchInstallResult> = withContext(Dispatchers.IO) {
+        try {
+            val repoData = _repositories.value.firstOrNull { it.url == repoUrl }
+                ?: RepositoryManager.getRepositories().firstOrNull { it.url == repoUrl }
+                ?: RepositoryData(iconUrl = null, name = hostLabel(repoUrl).ifBlank { "Repository" }, url = repoUrl)
+
+            val plugins = _repoPlugins.value[repoUrl]
+                ?: loadRepositoryPlugins(repoData, force = false).getOrElse { return@withContext Result.failure(it) }
+
+            val targets = plugins.filter { sp ->
+                if (sp.status == 0) return@filter false
+                val installedVer = installedVersion(repoUrl, sp.internalName, sp.url)
+                val alreadyInstalled = isPluginInstalled(repoUrl, sp.internalName, sp.url)
+                !alreadyInstalled || (installedVer != null && sp.version > installedVer)
+            }
+            if (targets.isEmpty()) {
+                return@withContext Result.success(BatchInstallResult(0, 0, 0, 0))
+            }
+
+            val reposBefore = RepositoryManager.getRepositories().map { it.url }.toSet()
+            var installedCount = 0
+            var failedCount = 0
+
+            for (chunk in targets.chunked(3)) {
+                val results = coroutineScope {
+                    chunk.map { plugin ->
+                        async(Dispatchers.IO) {
+                            installPlugin(context, repoUrl, plugin).isSuccess
+                        }
+                    }.awaitAll()
+                }
+                installedCount += results.count { it }
+                failedCount += results.count { !it }
+            }
+
+            refreshRuntimeState()
+            val addedRepos = (RepositoryManager.getRepositories().map { it.url }.toSet() - reposBefore).size
+            Result.success(
+                BatchInstallResult(
+                    installedCount = installedCount,
+                    failedCount = failedCount,
+                    totalTargeted = targets.size,
+                    addedRepos = addedRepos
+                )
+            )
+        } catch (ce: CancellationException) {
+            throw ce
+        } catch (t: Throwable) {
+            Log.e(TAG, "Batch install failed for $repoUrl", t)
+            Result.failure(t)
         }
     }
 

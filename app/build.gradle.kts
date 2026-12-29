@@ -57,8 +57,9 @@ android {
             }
         }
         release {
-            isMinifyEnabled = true
-            isShrinkResources = true
+            isDebuggable = false
+            isMinifyEnabled = false
+            isShrinkResources = false
             val ksPath = System.getenv("KINOMI_KEYSTORE_PATH") ?: "${rootDir}/kinomi-release.keystore"
             if (file(ksPath).exists()) {
                 signingConfig = signingConfigs.getByName("releaseConfig")

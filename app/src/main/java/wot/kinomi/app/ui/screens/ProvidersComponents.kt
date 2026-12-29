@@ -184,6 +184,7 @@ internal fun RepositoryFlatItem(
     onToggleExpand: () -> Unit,
     onRefresh: () -> Unit,
     onDelete: () -> Unit,
+    onInstallAll: (() -> Unit)? = null,
     onInstall: (SitePluginInfo) -> Unit,
     onUninstall: (SitePluginInfo) -> Unit
 ) {
@@ -295,40 +296,89 @@ internal fun RepositoryFlatItem(
                         Text("No extensions found in this repository.", color = AppColors.TextMuted, fontSize = 13.sp)
                     }
                 } else {
-                    if (plugins.size > 5) {
+                    val pendingCount = remember(plugins, installingKeys, repo.url) {
+                        plugins.count { sp ->
+                            sp.status != 0 && (
+                                !ProviderController.isPluginInstalled(repo.url, sp.internalName, sp.url) ||
+                                    (ProviderController.installedVersion(repo.url, sp.internalName, sp.url)?.let { sp.version > it } == true)
+                                )
+                        }
+                    }
+                    val anyRepoInstalling = remember(installingKeys, repo.url) {
+                        installingKeys.any { it.startsWith("${repo.url}::") }
+                    }
+
+                    if (plugins.size > 5 || (onInstallAll != null && pendingCount > 1)) {
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(horizontal = 14.dp, vertical = 10.dp)
-                                .height(36.dp)
-                                .clip(RoundedCornerShape(9.dp))
-                                .background(AppColors.SurfaceCard)
-                                .padding(horizontal = 10.dp),
-                            verticalAlignment = Alignment.CenterVertically
+                                .padding(horizontal = 14.dp, vertical = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
-                            Icon(AppIcons.Search, null, tint = AppColors.TextMuted, modifier = Modifier.size(16.dp))
-                            Spacer(modifier = Modifier.width(8.dp))
-                            BasicTextField(
-                                value = filterQuery,
-                                onValueChange = onFilterChange,
-                                singleLine = true,
-                                textStyle = TextStyle(
-                                    color = AppColors.TextPrimary,
-                                    fontSize = 13.sp,
-                                    fontFamily = LocalAppFontFamily.current
-                                ),
-                                cursorBrush = SolidColor(AppColors.Primary),
-                                modifier = Modifier.weight(1f),
-                                decorationBox = { inner ->
-                                    if (filterQuery.isEmpty()) {
-                                        Text("Filter ${plugins.size} extensions...", color = AppColors.TextMuted, fontSize = 12.5.sp)
+                            if (plugins.size > 5) {
+                                Row(
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .height(36.dp)
+                                        .clip(RoundedCornerShape(9.dp))
+                                        .background(AppColors.SurfaceCard)
+                                        .padding(horizontal = 10.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Icon(AppIcons.Search, null, tint = AppColors.TextMuted, modifier = Modifier.size(16.dp))
+                                    Spacer(modifier = Modifier.width(8.dp))
+                                    BasicTextField(
+                                        value = filterQuery,
+                                        onValueChange = onFilterChange,
+                                        singleLine = true,
+                                        textStyle = TextStyle(
+                                            color = AppColors.TextPrimary,
+                                            fontSize = 13.sp,
+                                            fontFamily = LocalAppFontFamily.current
+                                        ),
+                                        cursorBrush = SolidColor(AppColors.Primary),
+                                        modifier = Modifier.weight(1f),
+                                        decorationBox = { inner ->
+                                            if (filterQuery.isEmpty()) {
+                                                Text("Filter ${plugins.size} extensions...", color = AppColors.TextMuted, fontSize = 12.5.sp)
+                                            }
+                                            inner()
+                                        }
+                                    )
+                                    if (filterQuery.isNotEmpty()) {
+                                        IconButton(onClick = { onFilterChange("") }) {
+                                            Icon(AppIcons.Close, "Clear", tint = AppColors.TextMuted, modifier = Modifier.size(14.dp))
+                                        }
                                     }
-                                    inner()
                                 }
-                            )
-                            if (filterQuery.isNotEmpty()) {
-                                IconButton(onClick = { onFilterChange("") }) {
-                                    Icon(AppIcons.Close, "Clear", tint = AppColors.TextMuted, modifier = Modifier.size(14.dp))
+                            } else {
+                                Spacer(modifier = Modifier.weight(1f))
+                            }
+
+                            if (onInstallAll != null && pendingCount > 1) {
+                                Button(
+                                    onClick = onInstallAll,
+                                    enabled = !anyRepoInstalling,
+                                    colors = ButtonDefaults.buttonColors(
+                                        containerColor = AppColors.SurfaceElevated,
+                                        contentColor = AppColors.Primary,
+                                        disabledContainerColor = AppColors.SurfaceCard,
+                                        disabledContentColor = AppColors.TextMuted
+                                    ),
+                                    shape = RoundedCornerShape(9.dp),
+                                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp),
+                                    modifier = Modifier.height(36.dp)
+                                ) {
+                                    if (anyRepoInstalling) {
+                                        M3InlineSpinner(size = 14.dp, color = AppColors.Primary)
+                                        Spacer(modifier = Modifier.width(6.dp))
+                                        Text("Installing...", fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold)
+                                    } else {
+                                        Icon(AppIcons.Download, null, modifier = Modifier.size(14.dp))
+                                        Spacer(modifier = Modifier.width(5.dp))
+                                        Text("Install All ($pendingCount)", fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold)
+                                    }
                                 }
                             }
                         }

@@ -16,6 +16,7 @@ import com.lagradost.cloudstream3.utils.ExtractorLink
 import com.lagradost.cloudstream3.utils.ExtractorLinkType
 import com.lagradost.cloudstream3.utils.Qualities
 import wot.kinomi.provider.data.AddSourceOutcome
+import wot.kinomi.provider.data.BatchInstallOutcome
 import wot.kinomi.provider.data.AniSkipClient
 import wot.kinomi.provider.data.CacheBreakdown
 import wot.kinomi.provider.data.CacheCategory
@@ -244,6 +245,17 @@ object ProviderController {
                 fileHash = null
             )
         return ExtensionController.installPlugin(context, plugin.repoUrl, sitePlugin)
+    }
+
+    suspend fun installAllPluginsInRepo(context: Context, repoUrl: String): Result<BatchInstallOutcome> {
+        return ExtensionController.installAllPluginsInRepo(context, repoUrl).map { res ->
+            BatchInstallOutcome(
+                installedCount = res.installedCount,
+                failedCount = res.failedCount,
+                totalTargeted = res.totalTargeted,
+                addedRepos = res.addedRepos
+            )
+        }
     }
 
     suspend fun uninstallPlugin(filePath: String): Result<Unit> =

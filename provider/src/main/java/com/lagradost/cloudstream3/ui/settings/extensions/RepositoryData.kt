@@ -17,5 +17,7 @@ data class RepositoryData(
      * Exact 3-argument constructor matching upstream CloudStream3 `RepositoryData(iconUrl, name, url)`.
      * Required by meta-repo plugins like MegaProvider.cs3 which link directly against `(String, String, String)V`.
      */
+    constructor(name: String, url: String) : this(null, name, url, null)
+
     constructor(iconUrl: String?, name: String, url: String) : this(iconUrl, name, url, null)
 }
