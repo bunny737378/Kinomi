@@ -1,0 +1,13 @@
+{
+  "version": 2,
+  "pluginClassName": "wot.kinomi.plugins.AnimeUnityPlugin",
+  "name": "AnimeUnity",
+  "internalName": "AnimeUnity",
+  "description": "Italian subbed & dubbed anime catalog with multi-page pagination and VixCloud extraction.",
+  "authors": ["Kinomi"],
+  "repositoryUrl": "https://github.com/bunny737378/Kinomi",
+  "iconUrl": "https://raw.githubusercontent.com/bunny737378/Kinomi/provider/icons/animeunity.png",
+  "language": "it",
+  "status": 1,
+  "tvTypes": ["Anime", "AnimeMovie"]
+}

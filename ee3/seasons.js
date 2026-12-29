@@ -1,3 +1,0 @@
-function handleSeasons(req) {
-  return [];
-}

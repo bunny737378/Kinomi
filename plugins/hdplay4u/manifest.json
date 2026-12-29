@@ -1,0 +1,6 @@
+{
+  "name": "HDPlay4u",
+  "pluginClassName": "wot.kinomi.plugins.HDPlay4uPlugin",
+  "requiresResources": false,
+  "version": 2
+}

@@ -1,0 +1,6 @@
+{
+  "name": "EE3",
+  "pluginClassName": "wot.kinomi.plugins.Ee3Plugin",
+  "requiresResources": false,
+  "version": 2
+}

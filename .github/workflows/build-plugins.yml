@@ -1,0 +1,170 @@
+name: Build Kinomi CloudStream Plugins
+
+on:
+  push:
+    branches:
+      - provider
+    paths-ignore:
+      - 'dist/**'
+      - 'plugins.json'
+      - 'pro.json'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-plugins:
+    name: Compile Ranked .cs3 Plugins
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout provider branch
+        uses: actions/checkout@v4
+        with:
+          ref: provider
+          fetch-depth: 0
+
+      - name: Checkout Kinomi main host SDK
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          path: _kinomi_host
+          fetch-depth: 1
+
+      - name: Setup JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install Android SDK Platform 36 and Build Tools 35
+        run: |
+          yes | sdkmanager --licenses > /dev/null || true
+          sdkmanager "platforms;android-36" "build-tools;35.0.0"
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-root-directory: _kinomi_host
+
+      - name: Cache Kotlin 2.4.0 Compiler
+        id: cache-kotlinc
+        uses: actions/cache@v4
+        with:
+          path: /tmp/kotlinc-2.4.0
+          key: kotlinc-2.4.0-v1
+
+      - name: Install Kotlin 2.4.0 Compiler
+        if: steps.cache-kotlinc.outputs.cache-hit != 'true'
+        run: |
+          curl -sSL -o /tmp/kotlinc.zip "https://github.com/JetBrains/kotlin/releases/download/v2.4.0/kotlin-compiler-2.4.0.zip"
+          unzip -q /tmp/kotlinc.zip -d /tmp/kotlinc-2.4.0
+          rm -f /tmp/kotlinc.zip
+
+      - name: Compile Kinomi Host Provider Module & Resolve Classpath
+        run: |
+          cat << 'EOF' > /tmp/dump_cp.init.gradle.kts
+          allprojects {
+              afterEvaluate {
+                  if (name == "provider") {
+                      tasks.register("dumpProviderCp") {
+                          doLast {
+                              val outFile = file("${rootProject.projectDir}/provider_cp.txt")
+                              val seen = linkedSetOf<String>()
+                              listOf("releaseCompileClasspath", "releaseRuntimeClasspath").forEach { cfgName ->
+                                  val cfg = configurations.findByName(cfgName) ?: return@forEach
+                                  cfg.incoming.artifactView { isLenient = true }.files.forEach { f ->
+                                      if (f.exists() && f.name.endsWith(".jar")) seen.add(f.absolutePath)
+                                  }
+                              }
+                              outFile.writeText(seen.joinToString("\n"))
+                          }
+                      }
+                  }
+              }
+          }
+          EOF
+          cd _kinomi_host
+          ./gradlew :provider:bundleReleaseAar :provider:dumpProviderCp --init-script /tmp/dump_cp.init.gradle.kts --no-daemon --stacktrace
+
+      - name: Compile All 7 Plugins into .cs3 Packages
+        run: |
+          set -euo pipefail
+          KOTLINC="/tmp/kotlinc-2.4.0/kotlinc/bin/kotlinc"
+          D8="$ANDROID_HOME/build-tools/35.0.0/d8"
+          ANDROID_JAR="$ANDROID_HOME/platforms/android-36/android.jar"
+
+          rm -rf _host_aar build dist
+          mkdir -p _host_aar dist
+          AAR_FILE=$(find _kinomi_host/provider/build/outputs/aar -name "*-release.aar" | head -n 1)
+          test -f "$AAR_FILE"
+          unzip -q -o "$AAR_FILE" classes.jar -d _host_aar
+          HOST_JAR="$(pwd)/_host_aar/classes.jar"
+
+          CP="$ANDROID_JAR:$HOST_JAR"
+          D8_CP_ARGS=(--classpath "$HOST_JAR")
+          while IFS= read -r jar; do
+            if [ -n "$jar" ] && [ -f "$jar" ]; then
+              CP="$CP:$jar"
+              D8_CP_ARGS+=(--classpath "$jar")
+            fi
+          done < _kinomi_host/provider_cp.txt
+
+          for pid in hdplay4u tmdb ee3 anidap aniyan toonstream animeunity; do
+            echo "=== Compiling plugin: $pid ==="
+            CLS_DIR="$(pwd)/build/classes/$pid"
+            DEX_DIR="$(pwd)/build/dex/$pid"
+            mkdir -p "$CLS_DIR" "$DEX_DIR"
+
+            mapfile -t KT_FILES < <(find "plugins/$pid/src" -name "*.kt" | sort)
+            "$KOTLINC" \
+              -jvm-target 17 \
+              -no-stdlib \
+              -opt-in=com.lagradost.cloudstream3.InternalAPI \
+              -opt-in=com.lagradost.cloudstream3.Prerelease \
+              -cp "$CP" \
+              -d "$CLS_DIR" \
+              "${KT_FILES[@]}"
+
+            mapfile -t CLASS_FILES < <(find "$CLS_DIR" -name "*.class" | sort)
+            "$D8" --release --min-api 24 --lib "$ANDROID_JAR" "${D8_CP_ARGS[@]}" --output "$DEX_DIR" "${CLASS_FILES[@]}"
+
+            OUT_CS3="$(pwd)/dist/${pid}.cs3"
+            cp "plugins/$pid/manifest.json" "$DEX_DIR/manifest.json"
+            (cd "$DEX_DIR" && zip -q -9 "$OUT_CS3" classes.dex manifest.json)
+            ls -lh "dist/${pid}.cs3"
+          done
+
+      - name: Generate Ranked plugins.json & pro.json
+        run: |
+          python3 scripts/generate_repo.py
+          cat pro.json
+          python3 -c 'import json; d=json.load(open("plugins.json")); print([(x["name"], x["fileSize"], x["fileHash"][:18]) for x in d])'
+
+      - name: Clean Temporary Host Checkout Before Commit
+        run: rm -rf _kinomi_host _host_aar build
+
+      - name: Commit & Push Compiled .cs3 Repository Metadata
+        run: |
+          git config user.name "kinomi-ci"
+          git config user.email "ci@kinomi.local"
+          git add dist/*.cs3 plugins.json pro.json icons/*.png
+          if git diff --cached --quiet; then
+            echo "No plugin artifact changes to commit."
+          else
+            git commit -m "Build ranked compiled .cs3 provider plugins [skip ci]"
+            git push origin HEAD:provider
+          fi
+
+      - name: Upload Compiled .cs3 Artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: kinomi-cs3-plugins
+          path: |
+            dist/*.cs3
+            plugins.json
+            pro.json

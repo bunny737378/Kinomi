@@ -1,0 +1,13 @@
+{
+  "version": 2,
+  "pluginClassName": "wot.kinomi.plugins.ToonStreamPlugin",
+  "name": "ToonStream",
+  "internalName": "ToonStream",
+  "description": "Multi-language anime, cartoons, and animated movies with full season and parallel multi-host extraction.",
+  "authors": ["Kinomi"],
+  "repositoryUrl": "https://github.com/bunny737378/Kinomi",
+  "iconUrl": "https://raw.githubusercontent.com/bunny737378/Kinomi/provider/icons/toonstream.png",
+  "language": "hi",
+  "status": 1,
+  "tvTypes": ["TvSeries", "Movie"]
+}

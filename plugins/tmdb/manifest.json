@@ -1,0 +1,6 @@
+{
+  "name": "TMDB",
+  "pluginClassName": "wot.kinomi.plugins.TmdbPlugin",
+  "requiresResources": false,
+  "version": 2
+}
