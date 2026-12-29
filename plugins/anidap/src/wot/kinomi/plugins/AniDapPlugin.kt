@@ -45,6 +45,9 @@ class AniDapProvider : MainAPI() {
     override var lang = "en"
     override val supportedTypes = setOf(TvType.Anime, TvType.AnimeMovie)
 
+    private fun buildEpisode(epData: String, init: Episode.() -> Unit): Episode =
+        newEpisode(url = epData, initializer = init, fix = false)
+
     companion object {
         private const val GQL = "https://graphql.anidap.lol/graphql"
         private const val CHAD_API = "https://chad.anidap.lol/rest/api"
@@ -361,7 +364,7 @@ class AniDapProvider : MainAPI() {
             hasDub: Boolean
         ) {
             val dataToken = "$realSlug::$epNum::${anilistId ?: 0}"
-            val epObj = newEpisode(dataToken, fix = false) {
+            val epObj = buildEpisode(dataToken) {
                 this.name = epTitle
                 this.season = 1
                 this.episode = epNum

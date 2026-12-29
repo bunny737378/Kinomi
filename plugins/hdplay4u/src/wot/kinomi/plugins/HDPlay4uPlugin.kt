@@ -3,6 +3,7 @@ package wot.kinomi.plugins
 import android.content.Context
 import android.util.Base64
 import com.lagradost.cloudstream3.*
+import com.lagradost.cloudstream3.LoadResponse.Companion.addActors
 import com.lagradost.cloudstream3.plugins.Plugin
 import com.lagradost.cloudstream3.utils.*
 import org.json.JSONArray
@@ -23,6 +24,9 @@ class HDPlay4uProvider : MainAPI() {
     override val hasQuickSearch = true
     override var lang = "hi"
     override val supportedTypes = setOf(TvType.Movie, TvType.TvSeries)
+
+    private fun buildEpisode(epData: String, init: Episode.() -> Unit): Episode =
+        newEpisode(url = epData, initializer = init, fix = false)
 
     companion object {
         private const val TMDB_W500 = "https://image.tmdb.org/t/p/w500"
@@ -245,7 +249,7 @@ class HDPlay4uProvider : MainAPI() {
                         val epPlot = er.optString(2).takeIf { it != "null" }.orEmpty()
                         val epStill = imgUrl(er.optString(4), true) ?: bg
                         episodesList.add(
-                            newEpisode("tv::$id::$sNum::$eNum", fix = false) {
+                            buildEpisode("tv::$id::$sNum::$eNum") {
                                 this.name = epTitle
                                 this.season = sNum
                                 this.episode = eNum
@@ -257,7 +261,7 @@ class HDPlay4uProvider : MainAPI() {
                 } else if (epCount > 0) {
                     for (eNum in 1..epCount) {
                         episodesList.add(
-                            newEpisode("tv::$id::$sNum::$eNum", fix = false) {
+                            buildEpisode("tv::$id::$sNum::$eNum") {
                                 this.name = "Episode $eNum"
                                 this.season = sNum
                                 this.episode = eNum

@@ -3,6 +3,7 @@ package wot.kinomi.plugins
 import android.content.Context
 import android.util.Base64
 import com.lagradost.cloudstream3.*
+import com.lagradost.cloudstream3.LoadResponse.Companion.addActors
 import com.lagradost.cloudstream3.plugins.Plugin
 import com.lagradost.cloudstream3.utils.*
 import org.json.JSONArray
@@ -23,6 +24,9 @@ class TmdbProvider : MainAPI() {
     override val hasQuickSearch = true
     override var lang = "en"
     override val supportedTypes = setOf(TvType.Movie, TvType.TvSeries)
+
+    private fun buildEpisode(epData: String, init: Episode.() -> Unit): Episode =
+        newEpisode(url = epData, initializer = init, fix = false)
 
     companion object {
         private const val TMDB_PROXY = "https://www.viduki.net/api/tmdb"
@@ -249,7 +253,7 @@ class TmdbProvider : MainAPI() {
                 val epPlot = ep.optString("overview").takeIf { it != "null" }.orEmpty()
                 val epRt = ep.optInt("runtime", 0).takeIf { it > 0 }
                 episodesList.add(
-                    newEpisode("tv::$id::$sNum::$eNum", fix = false) {
+                    buildEpisode("tv::$id::$sNum::$eNum") {
                         this.name = epTitle
                         this.season = sNum
                         this.episode = eNum

@@ -6,6 +6,7 @@ import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.TextView
 import com.lagradost.cloudstream3.*
+import com.lagradost.cloudstream3.LoadResponse.Companion.addActors
 import com.lagradost.cloudstream3.plugins.Plugin
 import com.lagradost.cloudstream3.utils.*
 import kotlinx.coroutines.delay
@@ -115,7 +116,7 @@ class Ee3Provider : MainAPI() {
                     CloudStreamApp.setKey(KEY_PASS, p)
                     CloudStreamApp.removeKey(KEY_COOKIE)
                     CloudStreamApp.removeKey(KEY_COOKIE_EXP)
-                    CommonActivity.showToast(ctx, "Saved EE3 credentials")
+                    android.widget.Toast.makeText(ctx, "Saved EE3 credentials", android.widget.Toast.LENGTH_SHORT).show()
                 }
             }
             .setNeutralButton("Auto-Generate New") { _, _ ->
@@ -123,7 +124,7 @@ class Ee3Provider : MainAPI() {
                 CloudStreamApp.removeKey(KEY_PASS)
                 CloudStreamApp.removeKey(KEY_COOKIE)
                 CloudStreamApp.removeKey(KEY_COOKIE_EXP)
-                CommonActivity.showToast(ctx, "A new EE3 account will be created automatically")
+                android.widget.Toast.makeText(ctx, "A new EE3 account will be created automatically", android.widget.Toast.LENGTH_SHORT).show()
             }
             .setNegativeButton("Cancel", null)
             .show()

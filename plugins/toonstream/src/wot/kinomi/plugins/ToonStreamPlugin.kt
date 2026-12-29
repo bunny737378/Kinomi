@@ -26,6 +26,9 @@ class ToonStreamProvider : MainAPI() {
     override var lang = "hi"
     override val supportedTypes = setOf(TvType.TvSeries, TvType.Movie)
 
+    private fun buildEpisode(epData: String, init: Episode.() -> Unit): Episode =
+        newEpisode(url = epData, initializer = init, fix = false)
+
     companion object {
         private const val TB_MIRROR = "https://tooniboy.xyz"
         private const val UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36"
@@ -222,7 +225,7 @@ class ToonStreamProvider : MainAPI() {
             val epTitle = titleM?.let { stripTags(it.groupValues[1]) }?.takeIf { it.isNotBlank() } ?: "Episode $epNo"
 
             eps.add(
-                newEpisode(epPath, fix = false) {
+                buildEpisode(epPath) {
                     this.name = epTitle
                     this.season = sNo
                     this.episode = epNo
@@ -239,7 +242,7 @@ class ToonStreamProvider : MainAPI() {
                 val sNo = numM?.groupValues?.get(1)?.toIntOrNull() ?: defaultSeason
                 val epNo = numM?.groupValues?.get(2)?.toIntOrNull() ?: (eps.size + 1)
                 eps.add(
-                    newEpisode(epPath, fix = false) {
+                    buildEpisode(epPath) {
                         this.name = "Episode $epNo"
                         this.season = sNo
                         this.episode = epNo

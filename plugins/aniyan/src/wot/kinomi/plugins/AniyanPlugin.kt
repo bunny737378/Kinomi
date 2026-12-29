@@ -29,6 +29,9 @@ class AniyanProvider : MainAPI() {
     override var lang = "en"
     override val supportedTypes = setOf(TvType.Anime, TvType.AnimeMovie)
 
+    private fun buildEpisode(epData: String, init: Episode.() -> Unit): Episode =
+        newEpisode(url = epData, initializer = init, fix = false)
+
     companion object {
         private const val UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36"
         private val API_HEADERS = mapOf(
@@ -246,7 +249,7 @@ class AniyanProvider : MainAPI() {
                     .takeIf { it.isNotBlank() && it != "null" } ?: "Episode $epNo"
             }
 
-            val epObj = newEpisode("$slug::$cid::$sid::$malId::$epNo", fix = false) {
+            val epObj = buildEpisode("$slug::$cid::$sid::$malId::$epNo") {
                 this.name = epTitle
                 this.season = 1
                 this.episode = epNo

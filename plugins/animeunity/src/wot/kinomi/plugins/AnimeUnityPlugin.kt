@@ -24,6 +24,9 @@ class AnimeUnityProvider : MainAPI() {
     override var lang = "it"
     override val supportedTypes = setOf(TvType.Anime, TvType.AnimeMovie)
 
+    private fun buildEpisode(epData: String, init: Episode.() -> Unit): Episode =
+        newEpisode(url = epData, initializer = init, fix = false)
+
     companion object {
         private const val UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36"
         private val HTML_HEADERS = mapOf(
@@ -424,7 +427,7 @@ class AnimeUnityProvider : MainAPI() {
                 }
             }
             val epTitle = if (isMovie && rawEpisodes.size == 1) "Full Movie" else "Episode $epNo"
-            val epObj = newEpisode("$localId::$slug::$epId", fix = false) {
+            val epObj = buildEpisode("$localId::$slug::$epId") {
                 this.name = epTitle
                 this.season = 1
                 this.episode = epNo
