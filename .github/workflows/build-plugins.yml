@@ -70,10 +70,21 @@ jobs:
                           doLast {
                               val outFile = file("${rootProject.projectDir}/provider_cp.txt")
                               val seen = linkedSetOf<String>()
-                              listOf("releaseCompileClasspath", "releaseRuntimeClasspath").forEach { cfgName ->
+                              val artType = org.gradle.api.attributes.Attribute.of("artifactType", String::class.java)
+                              listOf("releaseCompileClasspath", "releaseRuntimeClasspath", "releaseUnitTestRuntimeClasspath", "debugUnitTestRuntimeClasspath").forEach { cfgName ->
                                   val cfg = configurations.findByName(cfgName) ?: return@forEach
-                                  cfg.incoming.artifactView { isLenient = true }.files.forEach { f ->
-                                      if (f.exists() && f.name.endsWith(".jar")) seen.add(f.absolutePath)
+                                  runCatching {
+                                      cfg.incoming.artifactView {
+                                          isLenient = true
+                                          attributes { attribute(artType, "android-classes-jar") }
+                                      }.files.forEach { f ->
+                                          if (f.exists() && f.name.endsWith(".jar")) seen.add(f.absolutePath)
+                                      }
+                                  }
+                                  runCatching {
+                                      cfg.incoming.artifactView { isLenient = true }.files.forEach { f ->
+                                          if (f.exists() && f.name.endsWith(".jar")) seen.add(f.absolutePath)
+                                      }
                                   }
                               }
                               outFile.writeText(seen.joinToString("\n"))
@@ -108,6 +119,8 @@ jobs:
               D8_CP_ARGS+=(--classpath "$jar")
             fi
           done < _kinomi_host/provider_cp.txt
+          echo "Resolved $(wc -l < _kinomi_host/provider_cp.txt) jars; okhttp entries:"
+          grep -i okhttp _kinomi_host/provider_cp.txt || true
 
           for pid in hdplay4u tmdb ee3 anidap aniyan toonstream animeunity; do
             echo "=== Compiling plugin: $pid ==="

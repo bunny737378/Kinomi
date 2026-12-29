@@ -72,7 +72,7 @@ class TmdbProvider : MainAPI() {
 
     private fun enc(v: String): String = URLEncoder.encode(v, "UTF-8")
 
-    private fun tmdbGet(path: String): JSONObject? {
+    private suspend fun tmdbGet(path: String): JSONObject? {
         val sep = if ('?' in path) "&" else "?"
         val url = "$TMDB_PROXY/$path${sep}language=en-US"
         return runCatching { JSONObject(app.get(url, headers = TMDB_HEADERS, timeout = 20L).text) }.getOrNull()
