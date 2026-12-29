@@ -252,7 +252,7 @@ object PluginManager {
         lastError = null
         if (plugins.containsKey(path)) return true
         currentlyLoading = file.nameWithoutExtension
-        try {
+        return try {
             // Android 14+ requires dex files to be read-only; log if setReadOnly returns false rather than aborting.
             runCatching {
                 if (!file.setReadOnly()) {
