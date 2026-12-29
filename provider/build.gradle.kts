@@ -9,7 +9,7 @@ plugins {
 }
 
 android {
-    namespace = "wot.kairo.provider"
+    namespace = "wot.kinomi.provider"
     compileSdk = 36
 
     defaultConfig {
@@ -33,18 +33,33 @@ android {
     }
 }
 
+configurations.matching { it.name.contains("UnitTest") }.configureEach {
+    exclude(group = "org.conscrypt", module = "conscrypt-android")
+}
+
 tasks.withType<KotlinJvmCompile>().configureEach {
     compilerOptions {
         jvmTarget.set(JvmTarget.JVM_17)
         jvmDefault.set(JvmDefaultMode.ENABLE)
+        optIn.addAll(
+            "com.lagradost.cloudstream3.InternalAPI",
+            "com.lagradost.cloudstream3.Prerelease",
+            "kotlin.uuid.ExperimentalUuidApi",
+            "kotlin.time.ExperimentalTime",
+        )
     }
 }
 
 dependencies {
     coreLibraryDesugaring(libs.desugar.jdk.libs.nio)
+
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.appcompat)
+    implementation(libs.androidx.fragment.ktx)
+    implementation(libs.androidx.preference.ktx)
     implementation(libs.androidx.annotation)
+    implementation(libs.androidx.viewbinding)
+    implementation(libs.androidx.cardview)
 
     implementation(platform(libs.compose.bom))
     implementation("androidx.compose.runtime:runtime")
@@ -52,13 +67,31 @@ dependencies {
     implementation(libs.coil3)
     implementation(libs.coil3.network.okhttp)
 
+    // CloudStream .cs3 extension execution runtime & networking
     implementation(libs.okhttp)
+    implementation(libs.okhttp.brotli)
     implementation(libs.okhttp.dnsoverhttps)
-    implementation(libs.rhino)
+    implementation(libs.nicehttp)
+    implementation(libs.conscrypt.android)
+    implementation(libs.jackson.module.kotlin)
     implementation(libs.jsoup)
+    implementation(libs.ksoup)
+    implementation(libs.ktor.http)
+    implementation(libs.rhino)
+    implementation(libs.cryptography.core)
+    implementation(libs.cryptography.provider.optimal)
+    implementation(libs.newpipeextractor)
+    implementation(libs.kotlin.reflect)
     implementation(libs.kotlinx.coroutines.core)
     implementation(libs.kotlinx.coroutines.android)
     implementation(libs.kotlinx.serialization.json)
+    implementation(libs.kotlinx.serialization.json.okio)
+    implementation(libs.kotlinx.datetime)
+    implementation(libs.kotlinx.io.core)
+    implementation(libs.kotlinx.atomicfu)
+    implementation(libs.kotlinx.collections.immutable)
+    implementation(libs.gson)
+    implementation(libs.fuzzywuzzy)
 
     testImplementation(libs.junit)
     testImplementation(libs.robolectric)

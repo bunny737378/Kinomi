@@ -1,6 +1,7 @@
 import org.jetbrains.kotlin.gradle.dsl.JvmDefaultMode
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 import org.jetbrains.kotlin.gradle.tasks.KotlinJvmCompile
+import com.android.build.api.variant.FilterConfiguration
 
 plugins {
     alias(libs.plugins.android.application)
@@ -9,18 +10,33 @@ plugins {
 }
 
 android {
-    namespace = "wot.kairo.app"
+    namespace = "wot.kinomi.app"
     compileSdk = 36
 
     defaultConfig {
         applicationId = "wot.kinomi.app"
         minSdk = 24
         targetSdk = 34
-        versionCode = 6
-        versionName = "1.0.5"
+        versionCode = 7
+        versionName = "2.0.0"
+    }
+
+    splits {
+        abi {
+            isEnable = true
+            reset()
+            include("arm64-v8a", "armeabi-v7a")
+            isUniversalApk = false
+        }
     }
 
     signingConfigs {
+        create("debugConfig") {
+            storeFile = file("${rootDir}/debug.keystore")
+            storePassword = "android"
+            keyAlias = "androiddebugkey"
+            keyPassword = "android"
+        }
         create("releaseConfig") {
             val ksPath = System.getenv("KINOMI_KEYSTORE_PATH") ?: "${rootDir}/kinomi-release.keystore"
             val ksFile = file(ksPath)
@@ -35,7 +51,10 @@ android {
 
     buildTypes {
         debug {
-            applicationIdSuffix = ".debug"
+            val dbgKs = file("${rootDir}/debug.keystore")
+            if (dbgKs.exists()) {
+                signingConfig = signingConfigs.getByName("debugConfig")
+            }
         }
         release {
             isMinifyEnabled = true
@@ -71,6 +90,10 @@ android {
     }
 
     packaging {
+        jniLibs {
+            useLegacyPackaging = true
+            pickFirsts += listOf("**/*.so")
+        }
         resources {
             excludes += setOf(
                 "META-INF/DEPENDENCIES",
@@ -83,13 +106,26 @@ android {
                 "META-INF/androidx/**",
                 "google/protobuf/**",
                 "DebugProbesKt.bin",
-                "org/mozilla/javascript/resources/Messages_*.properties",
-                "kotlin/**",
-                "META-INF/*.kotlin_module",
-                "META-INF/*.version"
+                "org/mozilla/javascript/resources/Messages_*.properties"
             )
         }
     }
+}
+
+val abiCodes = mapOf("armeabi-v7a" to 100, "arm64-v8a" to 200)
+androidComponents {
+    onVariants { variant ->
+        variant.outputs.forEach { output ->
+            val abi = output.filters.find { it.filterType == FilterConfiguration.FilterType.ABI }?.identifier
+            val offset = abiCodes[abi] ?: 0
+            val baseCode = output.versionCode.orNull ?: 7
+            output.versionCode.set(baseCode + offset)
+        }
+    }
+}
+
+configurations.matching { it.name.contains("UnitTest") }.configureEach {
+    exclude(group = "org.conscrypt", module = "conscrypt-android")
 }
 
 tasks.withType<KotlinJvmCompile>().configureEach {
@@ -121,6 +157,7 @@ dependencies {
     implementation(libs.compose.ui)
     implementation(libs.compose.material3)
     implementation(libs.compose.foundation)
+    implementation("androidx.compose.material:material-icons-core")
 
     implementation(libs.coil3)
     implementation(libs.coil3.compose)
