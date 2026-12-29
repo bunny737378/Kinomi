@@ -47,3 +47,6 @@
 -keep class kotlin.jvm.functions.** { *; }
 -keep class com.fasterxml.jackson.module.kotlin.** { *; }
 -keep class android.webkit.** { *; }
+-dontwarn java.beans.**
+-dontwarn javax.script.**
+-dontwarn jdk.dynalink.**
