@@ -1,0 +1,150 @@
+[
+  {
+    "url": "https://raw.githubusercontent.com/bunny737378/Kinomi/provider/dist/hdplay4u.cs3",
+    "status": 1,
+    "version": 2,
+    "apiVersion": 1,
+    "name": "HDPlay4u",
+    "internalName": "HDPlay4u",
+    "authors": [
+      "Kinomi"
+    ],
+    "description": "Hindi, Bollywood, Hollywood, South Indian & Korean movies and multi-season series with parallel HD mirrors",
+    "repositoryUrl": "https://raw.githubusercontent.com/bunny737378/Kinomi/provider/pro.json",
+    "tvTypes": [
+      "Movie",
+      "TvSeries"
+    ],
+    "language": "hi",
+    "iconUrl": "https://raw.githubusercontent.com/bunny737378/Kinomi/provider/icons/hdplay4u.png",
+    "fileSize": 22321,
+    "fileHash": "sha256-423e4f864269d28cf97d1ae74113fa99a25f821561739a13f69fcc8c4dd99375"
+  },
+  {
+    "url": "https://raw.githubusercontent.com/bunny737378/Kinomi/provider/dist/tmdb.cs3",
+    "status": 1,
+    "version": 2,
+    "apiVersion": 1,
+    "name": "TMDB",
+    "internalName": "TMDB",
+    "authors": [
+      "Kinomi"
+    ],
+    "description": "TMDB catalog with full multi-season series support and parallel HD stream servers",
+    "repositoryUrl": "https://raw.githubusercontent.com/bunny737378/Kinomi/provider/pro.json",
+    "tvTypes": [
+      "Movie",
+      "TvSeries"
+    ],
+    "language": "en",
+    "iconUrl": "https://raw.githubusercontent.com/bunny737378/Kinomi/provider/icons/tmdb.png",
+    "fileSize": 28938,
+    "fileHash": "sha256-10675af8530de1113be9e4d629acc243f6166a9b10981e8842bc13ab1db591c8"
+  },
+  {
+    "url": "https://raw.githubusercontent.com/bunny737378/Kinomi/provider/dist/ee3.cs3",
+    "status": 1,
+    "version": 2,
+    "apiVersion": 1,
+    "name": "EE3",
+    "internalName": "EE3",
+    "authors": [
+      "Kinomi"
+    ],
+    "description": "Curated HD movie streaming with automatic account setup, movie preparation, and multi-language subtitles",
+    "repositoryUrl": "https://raw.githubusercontent.com/bunny737378/Kinomi/provider/pro.json",
+    "tvTypes": [
+      "Movie"
+    ],
+    "language": "en",
+    "iconUrl": "https://raw.githubusercontent.com/bunny737378/Kinomi/provider/icons/ee3.png",
+    "fileSize": 31724,
+    "fileHash": "sha256-e7e0533e9fbec865d7b402e80e19392b6ee38e2832afda6a7a7265732c8bd24d"
+  },
+  {
+    "url": "https://raw.githubusercontent.com/bunny737378/Kinomi/provider/dist/anidap.cs3",
+    "status": 1,
+    "version": 2,
+    "apiVersion": 1,
+    "name": "AniDap",
+    "internalName": "AniDap",
+    "authors": [
+      "Kinomi"
+    ],
+    "description": "Fast AniList-powered anime streaming with genuine Sub/Dub episode separation and Vidcloud decryption",
+    "repositoryUrl": "https://raw.githubusercontent.com/bunny737378/Kinomi/provider/pro.json",
+    "tvTypes": [
+      "Anime",
+      "AnimeMovie"
+    ],
+    "language": "en",
+    "iconUrl": "https://raw.githubusercontent.com/bunny737378/Kinomi/provider/icons/anidap.png",
+    "fileSize": 39267,
+    "fileHash": "sha256-ee28dec355f4ffc6901addf2f9bcd560fa45faa1c24748b8f2b988c6dec3098a"
+  },
+  {
+    "url": "https://raw.githubusercontent.com/bunny737378/Kinomi/provider/dist/aniyan.cs3",
+    "status": 1,
+    "version": 2,
+    "apiVersion": 1,
+    "name": "Aniyan",
+    "internalName": "Aniyan",
+    "authors": [
+      "Kinomi"
+    ],
+    "description": "Anime streaming with genuine Sub/Dub episode separation, filler tags, and multi-language subtitles",
+    "repositoryUrl": "https://raw.githubusercontent.com/bunny737378/Kinomi/provider/pro.json",
+    "tvTypes": [
+      "Anime",
+      "AnimeMovie"
+    ],
+    "language": "en",
+    "iconUrl": "https://raw.githubusercontent.com/bunny737378/Kinomi/provider/icons/aniyan.png",
+    "fileSize": 25606,
+    "fileHash": "sha256-ddd8bcc9c9fe3410ce4b645d0a795c5ebfbbfb07574f495bb6cfaaa1ae266332"
+  },
+  {
+    "url": "https://raw.githubusercontent.com/bunny737378/Kinomi/provider/dist/toonstream.cs3",
+    "status": 1,
+    "version": 2,
+    "apiVersion": 1,
+    "name": "ToonStream",
+    "internalName": "ToonStream",
+    "authors": [
+      "Kinomi"
+    ],
+    "description": "Hindi dubbed anime, cartoons, animated movies and multi-season series across parallel mirrors",
+    "repositoryUrl": "https://raw.githubusercontent.com/bunny737378/Kinomi/provider/pro.json",
+    "tvTypes": [
+      "Movie",
+      "TvSeries",
+      "Anime",
+      "Cartoon"
+    ],
+    "language": "hi",
+    "iconUrl": "https://raw.githubusercontent.com/bunny737378/Kinomi/provider/icons/toonstream.png",
+    "fileSize": 37767,
+    "fileHash": "sha256-13ec61845333a0c3fd0f2c1e2f91ca57e56f175961e2d3af6484cd0b03e7fb2f"
+  },
+  {
+    "url": "https://raw.githubusercontent.com/bunny737378/Kinomi/provider/dist/animeunity.cs3",
+    "status": 1,
+    "version": 2,
+    "apiVersion": 1,
+    "name": "AnimeUnity",
+    "internalName": "AnimeUnity",
+    "authors": [
+      "Kinomi"
+    ],
+    "description": "Italian Sub & Dub anime archive with paginated episodes and VixCloud HD streams",
+    "repositoryUrl": "https://raw.githubusercontent.com/bunny737378/Kinomi/provider/pro.json",
+    "tvTypes": [
+      "Anime",
+      "AnimeMovie"
+    ],
+    "language": "it",
+    "iconUrl": "https://raw.githubusercontent.com/bunny737378/Kinomi/provider/icons/animeunity.png",
+    "fileSize": 35021,
+    "fileHash": "sha256-6e32066a7d7c1a0bef03fa0f47f6766a97714f9b3ae2d15b0ab53112ef564ba3"
+  }
+]
