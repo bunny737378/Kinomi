@@ -97,7 +97,7 @@ jobs:
           cd _kinomi_host
           ./gradlew :provider:bundleReleaseAar :provider:dumpProviderCp --init-script /tmp/dump_cp.init.gradle.kts --no-daemon --stacktrace
 
-      - name: Compile All 7 Plugins into .cs3 Packages
+      - name: Compile All 8 Plugins into .cs3 Packages
         run: |
           set -euo pipefail
           KOTLINC="/tmp/kotlinc-2.4.0/kotlinc/bin/kotlinc"
@@ -122,7 +122,7 @@ jobs:
           echo "Resolved $(wc -l < _kinomi_host/provider_cp.txt) jars; okhttp entries:"
           grep -i okhttp _kinomi_host/provider_cp.txt || true
 
-          for pid in hdplay4u tmdb ee3 anidap aniyan toonstream animeunity; do
+          for pid in hdplay4u tmdb ee3 sonymx anidap aniyan toonstream animeunity; do
             echo "=== Compiling plugin: $pid ==="
             CLS_DIR="$(pwd)/build/classes/$pid"
             DEX_DIR="$(pwd)/build/dex/$pid"

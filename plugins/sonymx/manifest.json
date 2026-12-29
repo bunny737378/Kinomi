@@ -1,0 +1,6 @@
+{
+  "name": "SonyMx",
+  "pluginClassName": "wot.kinomi.plugins.SonyMxPlugin",
+  "requiresResources": false,
+  "version": 1
+}

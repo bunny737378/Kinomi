@@ -7,7 +7,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 BASE_RAW = "https://raw.githubusercontent.com/bunny737378/Kinomi/provider"
 REPO_URL = f"{BASE_RAW}/pro.json"
 
-# STRICT RANKED ORDER (1 -> 7)
+# STRICT RANKED ORDER (1 -> 8)
 RANKED_PLUGINS = [
     {
         "id": "hdplay4u",
@@ -34,6 +34,15 @@ RANKED_PLUGINS = [
         "language": "en",
         "tvTypes": ["Movie"],
         "description": "Curated HD movie streaming with automatic account setup, movie preparation, and multi-language subtitles",
+        "authors": ["Kinomi"],
+    },
+    {
+        "id": "sonymx",
+        "name": "SonyMx",
+        "internalName": "SonyMx",
+        "language": "hi",
+        "tvTypes": ["Movie", "TvSeries"],
+        "description": "Free non-DRM SonyLIV movies and TV shows with HLS/DASH streaming and subtitles (strictly filtered to free content only)",
         "authors": ["Kinomi"],
     },
     {
