@@ -18,7 +18,7 @@
     "language": "hi",
     "iconUrl": "https://raw.githubusercontent.com/bunny737378/Kinomi/provider/icons/hdplay4u.png",
     "fileSize": 22321,
-    "fileHash": "sha256-423e4f864269d28cf97d1ae74113fa99a25f821561739a13f69fcc8c4dd99375"
+    "fileHash": "sha256-96ebf83d13ef2e1d48b01328b20706094d8bb0eecf0d8760314de5e4e0bd67ce"
   },
   {
     "url": "https://raw.githubusercontent.com/bunny737378/Kinomi/provider/dist/tmdb.cs3",
@@ -39,7 +39,7 @@
     "language": "en",
     "iconUrl": "https://raw.githubusercontent.com/bunny737378/Kinomi/provider/icons/tmdb.png",
     "fileSize": 28938,
-    "fileHash": "sha256-10675af8530de1113be9e4d629acc243f6166a9b10981e8842bc13ab1db591c8"
+    "fileHash": "sha256-049aa46bfc2e29b1df4c62999bf489bc055d24eef1c8c260095ea59a31008a96"
   },
   {
     "url": "https://raw.githubusercontent.com/bunny737378/Kinomi/provider/dist/ee3.cs3",
@@ -59,7 +59,28 @@
     "language": "en",
     "iconUrl": "https://raw.githubusercontent.com/bunny737378/Kinomi/provider/icons/ee3.png",
     "fileSize": 31724,
-    "fileHash": "sha256-e7e0533e9fbec865d7b402e80e19392b6ee38e2832afda6a7a7265732c8bd24d"
+    "fileHash": "sha256-c2131b42105d7e6c2167f85f0a940e9ad8cf116a6d9a9ac962e07b4dcdca1b66"
+  },
+  {
+    "url": "https://raw.githubusercontent.com/bunny737378/Kinomi/provider/dist/sonymx.cs3",
+    "status": 1,
+    "version": 1,
+    "apiVersion": 1,
+    "name": "SonyMx",
+    "internalName": "SonyMx",
+    "authors": [
+      "Kinomi"
+    ],
+    "description": "Free non-DRM SonyLIV movies and TV shows with HLS/DASH streaming and subtitles (strictly filtered to free content only)",
+    "repositoryUrl": "https://raw.githubusercontent.com/bunny737378/Kinomi/provider/pro.json",
+    "tvTypes": [
+      "Movie",
+      "TvSeries"
+    ],
+    "language": "hi",
+    "iconUrl": "https://raw.githubusercontent.com/bunny737378/Kinomi/provider/icons/sonymx.png",
+    "fileSize": 25284,
+    "fileHash": "sha256-d9158cfaaccc527a926586bbf5416b299f2225ece3da3f74dbfc77354aa24db5"
   },
   {
     "url": "https://raw.githubusercontent.com/bunny737378/Kinomi/provider/dist/anidap.cs3",
@@ -80,7 +101,7 @@
     "language": "en",
     "iconUrl": "https://raw.githubusercontent.com/bunny737378/Kinomi/provider/icons/anidap.png",
     "fileSize": 39267,
-    "fileHash": "sha256-ee28dec355f4ffc6901addf2f9bcd560fa45faa1c24748b8f2b988c6dec3098a"
+    "fileHash": "sha256-45bca868fda360c92705afa6cd790bb634c3a24c000bdc433d59183104a91702"
   },
   {
     "url": "https://raw.githubusercontent.com/bunny737378/Kinomi/provider/dist/aniyan.cs3",
@@ -101,7 +122,7 @@
     "language": "en",
     "iconUrl": "https://raw.githubusercontent.com/bunny737378/Kinomi/provider/icons/aniyan.png",
     "fileSize": 25606,
-    "fileHash": "sha256-ddd8bcc9c9fe3410ce4b645d0a795c5ebfbbfb07574f495bb6cfaaa1ae266332"
+    "fileHash": "sha256-bf8cb7703aac1e4f8f9969b0eead75a9c6fcdda2d8300816d15f8fb47de252cb"
   },
   {
     "url": "https://raw.githubusercontent.com/bunny737378/Kinomi/provider/dist/toonstream.cs3",
@@ -124,7 +145,7 @@
     "language": "hi",
     "iconUrl": "https://raw.githubusercontent.com/bunny737378/Kinomi/provider/icons/toonstream.png",
     "fileSize": 37767,
-    "fileHash": "sha256-13ec61845333a0c3fd0f2c1e2f91ca57e56f175961e2d3af6484cd0b03e7fb2f"
+    "fileHash": "sha256-af4d28e9137057bbb5026b305d4ee52791deb56870cc82e30204e5bc49a90823"
   },
   {
     "url": "https://raw.githubusercontent.com/bunny737378/Kinomi/provider/dist/animeunity.cs3",
@@ -145,6 +166,6 @@
     "language": "it",
     "iconUrl": "https://raw.githubusercontent.com/bunny737378/Kinomi/provider/icons/animeunity.png",
     "fileSize": 35021,
-    "fileHash": "sha256-6e32066a7d7c1a0bef03fa0f47f6766a97714f9b3ae2d15b0ab53112ef564ba3"
+    "fileHash": "sha256-daf35de386ef2178ce3346102167e49df7536fd241068ee2fe6405fdc588f71b"
   }
 ]
